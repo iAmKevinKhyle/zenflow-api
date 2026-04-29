@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors"
+
 import { PORT } from "./config/env.js";
+import { createDummyBooking } from "./seeder/booking.seeder.js";
 
 import errorMiddleware from "./middlewares/error.middleware.js";
 import cookieParser from "cookie-parser";
@@ -12,7 +14,7 @@ import adminRouter from "./routes/admin.routes.js";
 import checkMaintenance from "./middlewares/maintenance.middleware.js";
 import therapistRouter from "./routes/therapist.routes.js";
 import scheduleRouter from "./routes/schedule.routes.js";
-import { createDummyBooking } from "./seeder/booking.seeder.js";
+import customerRouter from "./routes/customer.routes.js";
 
 const app = express();
 
@@ -30,6 +32,7 @@ app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", userRouter);
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
+app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
 
 // Seeder

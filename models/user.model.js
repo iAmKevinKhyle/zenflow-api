@@ -17,6 +17,9 @@ const userSchema = new mongoose.Schema(
     lastName: {
       type: String,
     },
+    phoneNumber: {
+      type: String,
+    },
     password: {
       type: String,
       required: [true, "Password is required"],
@@ -32,7 +35,18 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "suspended", "pending_verification", "rejected"],
       default: "active",
     },
-    walletBalance: { type: Number, default: 0, min: 0 }
+    addresses: [
+      {
+        label: { type: String, default: "Home" }, // e.g., Home, Office
+        address: { type: String, required: true },
+        coordinates: {
+          type: [Number], // [lng, lat]
+          required: true,
+        },
+        isDefault: { type: Boolean, default: false },
+      },
+    ],
+    walletBalance: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true },
 );

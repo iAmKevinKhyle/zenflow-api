@@ -5,6 +5,7 @@ const advancedUserResults = (model, populate) => async (req, res, next) => {
   const reqQuery = { ...req.query };
 
   // 2. Fields to exclude from direct matching
+  // todo: add filtering using specialty
   const removeFields = ['select', 'sort', 'page', 'limit', 'search'];
   removeFields.forEach(param => delete reqQuery[param]);
 
