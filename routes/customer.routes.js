@@ -10,6 +10,7 @@ import {
   getMyBookings,
   getMyTopUpRequests,
   getProfile,
+  getReviewByBooking,
   getTopUpFile,
   removeAddress,
   requestTopUp,
@@ -42,5 +43,6 @@ customerRouter.post('/bookings', createBooking);
 customerRouter.patch('/bookings/:id/cancel', cancelBooking);
 customerRouter.patch('/bookings/:id/complete', completeBooking);
 customerRouter.post('/reviews', upsertReview);
+customerRouter.get('/reviews/booking/:bookingId', getReviewByBooking);
 
 export default customerRouter;

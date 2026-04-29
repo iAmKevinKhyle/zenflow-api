@@ -502,7 +502,7 @@ export const upsertReview = async (req, res, next) => {
         rating,
         comment 
       },
-      { new: true, upsert: true, runValidators: true, session }
+      { returnDocument: 'after', upsert: true, runValidators: true , session}
     );
 
     // 3. Recalculate Therapist Average Rating
@@ -540,6 +540,31 @@ export const upsertReview = async (req, res, next) => {
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
+    next(error);
+  }
+};
+
+// @desc    Get review details for a specific booking
+// @route   GET /api/customer/reviews/booking/:bookingId
+export const getReviewByBooking = async (req, res, next) => {
+  try {
+    const review = await Review.findOne({
+      bookingId: req.params.bookingId,
+      customerId: req.user._id // Security: Ensure they own the review
+    });
+
+    if (!review) {
+      return res.status(404).json({ 
+        success: false, 
+        message: "No review found for this booking." 
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: review
+    });
+  } catch (error) {
     next(error);
   }
 };
