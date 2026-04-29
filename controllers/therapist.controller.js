@@ -271,3 +271,23 @@ export const getTherapistStats = async (req, res, next) => {
     next(error);
   }
 };
+
+// @desc    Therapist accepts a pending booking
+// @route   PATCH /api/therapist/bookings/:id/confirm
+export const confirmBooking = async (req, res, next) => {
+  try {
+    const booking = await Booking.findOneAndUpdate(
+      { _id: req.params.id, therapistId: req.user._id, status: 'pending' },
+      { status: 'confirmed' },
+      { returnDocument: 'after' }
+    );
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Pending booking not found." });
+    }
+
+    res.status(200).json({ success: true, message: "Booking confirmed!", data: booking });
+  } catch (error) {
+    next(error);
+  }
+};
