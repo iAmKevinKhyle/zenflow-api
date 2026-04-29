@@ -8,6 +8,7 @@ import ScheduleBlock from "../models/schedule-block.model.js";
 import TherapistProfile from "../models/therapist-profile.model.js"; 
 import mongoose from "mongoose";
 import Transaction from "../models/transaction.model.js";
+import Review from "../models/review.model.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -463,6 +464,79 @@ export const completeBooking = async (req, res, next) => {
       success: true, 
       message: "Service marked as completed. Payment released to therapist." 
     });
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+    next(error);
+  }
+};
+
+// @desc    Create or Update a review for a completed booking
+// @route   POST /api/customer/reviews
+export const upsertReview = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { bookingId, rating, comment } = req.body;
+
+    // 1. Verify the booking belongs to the customer and is COMPLETED
+    const booking = await Booking.findOne({
+      _id: bookingId,
+      customerId: req.user._id,
+      status: 'completed'
+    }).session(session);
+
+    if (!booking) {
+      return res.status(400).json({ 
+        success: false, 
+        message: "You can only review completed bookings." 
+      });
+    }
+
+    // 2. Upsert the review (Update if exists, Create if not)
+    const review = await Review.findOneAndUpdate(
+      { bookingId: bookingId, customerId: req.user._id },
+      { 
+        therapistId: booking.therapistId,
+        rating,
+        comment 
+      },
+      { new: true, upsert: true, runValidators: true, session }
+    );
+
+    // 3. Recalculate Therapist Average Rating
+    const stats = await Review.aggregate([
+      { $match: { therapistId: booking.therapistId } },
+      {
+        $group: {
+          _id: '$therapistId',
+          avgRating: { $avg: '$rating' },
+          count: { $sum: 1 }
+        }
+      }
+    ]).session(session);
+
+    if (stats.length > 0) {
+      await TherapistProfile.findOneAndUpdate(
+        { userId: booking.therapistId },
+        { 
+          ratingAverage: stats[0].avgRating.toFixed(1),
+          totalReviews: stats[0].count
+        },
+        { session }
+      );
+    }
+
+    await session.commitTransaction();
+    session.endSession();
+
+    res.status(201).json({
+      success: true,
+      message: "Review submitted successfully.",
+      data: review
+    });
+
   } catch (error) {
     await session.abortTransaction();
     session.endSession();

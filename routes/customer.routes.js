@@ -15,6 +15,7 @@ import {
   requestTopUp,
   setDefaultAddress,
   updateProfile,
+  upsertReview,
 } from "../controllers/customer.controller.js";
 import { createUploader } from "../middlewares/upload.middleware.js";
 import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
@@ -40,5 +41,6 @@ customerRouter.get('/bookings/:id', getBookingDetails);
 customerRouter.post('/bookings', createBooking);
 customerRouter.patch('/bookings/:id/cancel', cancelBooking);
 customerRouter.patch('/bookings/:id/complete', completeBooking);
+customerRouter.post('/reviews', upsertReview);
 
 export default customerRouter;
