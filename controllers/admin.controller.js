@@ -1,0 +1,306 @@
+import TherapistProfile from "../models/therapist-profile.model.js";
+import User from "../models/user.model.js";
+import TopUpRequest from "../models/top-up.model.js";
+import Transaction from "../models/transaction.model.js";
+import Settings from "../models/setting.model.js";
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from "url";
+import { sendApplicationStatusEmail } from "../utils/send-email.js";
+import { createApplicationStatusEmail } from "../utils/email-templates.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// @desc    verify therapist
+// @route   PATCH /api/v1/admin/verify/:id
+export const verifyTherapist = async (req, res, next) => {
+  try {
+    const { status, adminNotes } = req.body;
+    const therapistId = req.params.id;
+
+    const user = await User.findById(therapistId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    // todo: check if already verified
+
+    // Update User status
+    const isApproved = status === "approve";
+    user.status = status === "approve" ? "active" : "rejected";
+    await user.save();
+
+    // Update Profile verification details
+    await TherapistProfile.findOneAndUpdate(
+      { userId: therapistId },
+      {
+        isVerified: status === "approve",
+        verificationDate: status === "approve" ? Date.now() : null,
+      },
+    );
+
+    // --- EMAIL LOGIC ---
+    const emailTemplate = createApplicationStatusEmail({
+      isApproved,
+      email: user.email,
+      adminNotes,
+    });
+
+    const subject = emailTemplate.subject;
+
+    const html = emailTemplate.html;
+
+    try {
+      await sendApplicationStatusEmail({ email: user.email, subject, html });
+    } catch (err) {
+      console.error("Email could not be sent:", err);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Therapist ${status === "approve" ? "approved" : "rejected"} successfully.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    process customers balance top up
+// @route   PATCH /api/v1/admin/topup/:id
+export const processTopUp = async (req, res, next) => {
+  try {
+    const { action } = req.body; // 'approve' or 'reject'
+    const requestId = req.params.id;
+
+    const topUp = await TopUpRequest.findById(requestId);
+    if (!topUp || topUp.status !== "pending") {
+      return res
+        .status(400)
+        .json({ message: "Invalid or already processed request" });
+    }
+
+    if (action === "approve") {
+      // 1. Update User's Wallet Balance
+      const user = await User.findById(topUp.customerId);
+      user.walletBalance += topUp.amount;
+      await user.save();
+
+      // 2. Create a Transaction Record
+      await Transaction.create({
+        userId: topUp.customerId,
+        type: "topup",
+        amount: topUp.amount,
+        status: "completed",
+        externalRef: topUp.referenceNumber,
+      });
+
+      topUp.status = "approved";
+    } else {
+      topUp.status = "rejected";
+    }
+
+    await topUp.save();
+    res
+      .status(200)
+      .json({ success: true, message: `Top-up ${action}d successfully.` });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get Platform Financial Stats
+// @route   GET /api/v1/admin/stats
+export const getPlatformStats = async (req, res, next) => {
+  try {
+    // Calculate total revenue from transactions where type is 'payment'
+    const revenueData = await Transaction.aggregate([
+      { $match: { type: "payment", status: "completed" } },
+      {
+        $group: {
+          _id: null,
+          totalCommission: { $sum: "$commission" },
+          totalGMV: { $sum: "$amount" },
+        },
+      },
+    ]);
+
+    const stats = revenueData[0] || { totalCommission: 0, totalGMV: 0 };
+    const userCount = await User.countDocuments();
+    const pendingVerifications = await User.countDocuments({
+      status: "pending_verification",
+    });
+
+    // todo: add active booking count
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalGMV: stats.totalGMV,
+        totalRevenue: stats.totalCommission,
+        totalUsers: userCount,
+        pendingVerifications,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Securely view therapist document
+// @route   GET /api/v1/admin/documents/:therapistId
+// todo:    create a  separate file router and controller
+export const viewDocument = async (req, res, next) => {
+  try {
+    const { type } = req.query;
+    const { therapistId } = req.params;
+
+    // Validate type
+    if (!["id", "license"].includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or missing document type",
+      });
+    }
+
+    const profile = await TherapistProfile.findOne({ userId: therapistId });
+
+    if (!profile) {
+      return res.status(404).json({
+        success: false,
+        message: "Therapist profile not found",
+      });
+    }
+
+    // Select correct document
+    const relativePath =
+      type === "id" ? profile.governmentIdUrl : profile.licenseUrl;
+
+    if (!relativePath) {
+      return res.status(404).json({
+        success: false,
+        message: "Requested document not found",
+      });
+    }
+    
+    // Resolve safe absolute path
+    const uploadsDir = path.resolve(__dirname, "..");
+    const filePath = path.resolve(uploadsDir, relativePath);
+
+    // Prevent path traversal
+    if (!filePath.startsWith(uploadsDir)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access to this file is not allowed",
+      });
+    }
+
+    // Check file existence (async)
+    await fs.promises.access(filePath);
+
+    // Send file safely
+    return res.sendFile(filePath, (err) => {
+      if (err) {
+        console.error("File send error:", err);
+        return next(err);
+      }
+    });
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return res.status(404).json({
+        success: false,
+        message: "File does not exist on server",
+      });
+    }
+    next(error);
+  }
+};
+
+// @desc    Generate Revenue Report
+// @route   GET /api/v1/admin/reports/revenue?startDate=2026-04-01&endDate=2026-04-30
+export const getRevenueReport = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    // 1. Create a date filter
+    const dateQuery = {};
+    if (startDate || endDate) {
+      dateQuery.createdAt = {};
+      if (startDate) dateQuery.createdAt.$gte = new Date(startDate);
+      if (endDate) dateQuery.createdAt.$lte = new Date(endDate);
+    }
+
+    // 2. Aggregate Data
+    const report = await Transaction.aggregate([
+      {
+        $match: {
+          ...dateQuery,
+          type: 'payment', // We only care about service payments for revenue
+          status: 'completed'
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          totalGMV: { $sum: "$amount" },
+          totalRevenue: { $sum: "$commission" },
+          totalBookings: { $sum: 1 },
+          avgBookingValue: { $avg: "$amount" }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          totalGMV: 1,
+          totalRevenue: 1,
+          totalBookings: 1,
+          avgBookingValue: { $round: ["$avgBookingValue", 2] },
+          therapistEarnings: { $subtract: ["$totalGMV", "$totalRevenue"] }
+        }
+      }
+    ]);
+
+    // 3. Get Top-up stats (Cash Flow In)
+    const topUpStats = await Transaction.aggregate([
+      { $match: { ...dateQuery, type: 'topup', status: 'completed' } },
+      { $group: { _id: null, totalCashIn: { $sum: "$amount" } } }
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        metrics: report[0] || { totalGMV: 0, totalRevenue: 0, totalBookings: 0, therapistEarnings: 0 },
+        cashFlow: topUpStats[0] || { totalCashIn: 0 },
+        period: {
+          start: startDate || 'All Time',
+          end: endDate || 'Now'
+        }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Toggle Maintenance Mode
+// @route   PATCH /api/v1/admin/settings/maintenance
+export const toggleMaintenance = async (req, res, next) => {
+  try {
+    const { maintenanceMode, message } = req.body;
+
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = new Settings();
+    }
+
+    settings.maintenanceMode = maintenanceMode;
+    if (message) settings.maintenanceMessage = message;
+
+    await settings.save();
+
+    res.status(200).json({
+      success: true,
+      message: `System mode updated: ${maintenanceMode ? "Maintenance" : "Live"}`,
+      data: settings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

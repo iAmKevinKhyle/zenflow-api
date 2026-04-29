@@ -1,0 +1,15 @@
+import { Router } from "express";
+import protect, { restrictTo } from "../middlewares/auth.middleware.js";
+import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
+import { getPlatformStats, getRevenueReport, processTopUp, toggleMaintenance, verifyTherapist, viewDocument } from "../controllers/admin.controller.js";
+
+const adminRouter = Router();
+
+adminRouter.patch("/verify/:id", protect, restrictTo("admin"), rateLimiter, verifyTherapist)
+adminRouter.patch("/topup/:id", protect, restrictTo("admin"), rateLimiter, processTopUp)
+adminRouter.get("/stats", protect, restrictTo("admin"), rateLimiter, getPlatformStats)
+adminRouter.patch("/settings/maintenance", protect, restrictTo("admin"), rateLimiter, toggleMaintenance)
+adminRouter.get('/reports/revenue', protect, restrictTo('admin'), getRevenueReport);
+adminRouter.get('/documents/:therapistId', viewDocument);
+
+export default adminRouter;
