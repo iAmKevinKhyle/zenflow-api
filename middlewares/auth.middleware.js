@@ -54,12 +54,18 @@ const protect = async (req, res, next) => {
 };
 
 export const restrictTo = (...roles) => {
+  const allowedRoles = roles.map((r) => r.toLowerCase());
+
   return (req, res, next) => {
-    if (!roles.includes(req?.user?.role)) {
+    if (
+      !req.user ||
+      !req.user.role ||
+      !allowedRoles.includes(String(req.user.role).toLowerCase())
+    ) {
       return res.status(403).json({ message: "Forbidden" });
     }
     next();
   };
 };
 
-export default protect
+export default protect;

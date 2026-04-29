@@ -9,7 +9,7 @@ adminRouter.patch("/verify/:id", protect, restrictTo("admin"), rateLimiter, veri
 adminRouter.patch("/topup/:id", protect, restrictTo("admin"), rateLimiter, processTopUp)
 adminRouter.get("/stats", protect, restrictTo("admin"), rateLimiter, getPlatformStats)
 adminRouter.patch("/settings/maintenance", protect, restrictTo("admin"), rateLimiter, toggleMaintenance)
-adminRouter.get('/reports/revenue', protect, restrictTo('admin'), getRevenueReport);
-adminRouter.get('/documents/:therapistId', viewDocument);
+adminRouter.get('/reports/revenue', protect, restrictTo('admin'), rateLimiter, getRevenueReport);
+adminRouter.get('/documents/:therapistId', protect, restrictTo('admin'), rateLimiter, viewDocument);
 
 export default adminRouter;

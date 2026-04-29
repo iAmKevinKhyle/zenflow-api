@@ -26,6 +26,10 @@ const therapistSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isAcceptingBookings: {
+      type: Boolean,
+      default: false
+    },
     verificationDate: { type: Date },
     ratingAverage: {
       type: Number,
