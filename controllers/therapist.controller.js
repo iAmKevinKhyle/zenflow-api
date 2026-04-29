@@ -196,3 +196,78 @@ export const getUpcomingBookings = async (req, res, next) => {
     next(error);
   }
 };
+
+// @desc    Get therapist dashboard stats
+// @route   GET /api/therapist/stats
+export const getTherapistStats = async (req, res, next) => {
+  try {
+    const therapistId = req.user._id;
+
+    // 1. Define Time Ranges
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+
+    // 2. Fetch Profile Info (Rating & Wallet)
+    const profile = await TherapistProfile.findOne({ userId: therapistId })
+      .populate('userId', 'walletBalance');
+
+    // 3. Today's Bookings Count
+    const todaysBookings = await Booking.countDocuments({
+      therapistId,
+      'schedule.date': { $gte: startOfToday, $lte: endOfToday },
+      status: { $ne: 'cancelled' }
+    });
+
+    // 4. Today's Earnings (Completed Payments)
+    const todaysEarnings = await Transaction.aggregate([
+      {
+        $match: {
+          userId: new mongoose.Types.ObjectId(therapistId),
+          type: 'payment',
+          status: 'completed',
+          createdAt: { $gte: startOfToday, $lte: endOfToday }
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: { $subtract: ["$amount", "$commission"] } }
+        }
+      }
+    ]);
+
+    // 5. Monthly Completion Rate
+    const firstDayOfMonth = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
+    const monthlyTotal = await Booking.countDocuments({
+      therapistId,
+      'schedule.date': { $gte: firstDayOfMonth },
+      status: { $in: ['completed', 'cancelled'] }
+    });
+    const monthlyCompleted = await Booking.countDocuments({
+      therapistId,
+      'schedule.date': { $gte: firstDayOfMonth },
+      status: 'completed'
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        walletBalance: profile.userId.walletBalance,
+        rating: profile.ratingAverage,
+        today: {
+          bookings: todaysBookings,
+          earnings: todaysEarnings[0]?.total || 0
+        },
+        performance: {
+          monthlyCompletionRate: monthlyTotal > 0 
+            ? Math.round((monthlyCompleted / monthlyTotal) * 100) 
+            : 100
+        }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
