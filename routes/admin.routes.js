@@ -5,6 +5,8 @@ import { getPlatformStats, getRevenueReport, processTopUp, toggleMaintenance, ve
 
 const adminRouter = Router();
 
+// todo: add rate limiter to all routes
+
 adminRouter.patch("/verify/:id", protect, restrictTo("admin"), rateLimiter, verifyTherapist)
 adminRouter.patch("/topup/:id", protect, restrictTo("admin"), rateLimiter, processTopUp)
 adminRouter.get("/stats", protect, restrictTo("admin"), rateLimiter, getPlatformStats)

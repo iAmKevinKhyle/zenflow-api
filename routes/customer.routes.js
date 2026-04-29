@@ -2,21 +2,43 @@ import { Router } from "express";
 import protect, { restrictTo } from "../middlewares/auth.middleware.js";
 import {
   addAddress,
+  cancelBooking,
+  completeBooking,
+  createBooking,
+  getBookingCounts,
+  getBookingDetails,
+  getMyBookings,
+  getMyTopUpRequests,
   getProfile,
+  getTopUpFile,
   removeAddress,
+  requestTopUp,
   setDefaultAddress,
   updateProfile,
 } from "../controllers/customer.controller.js";
+import { createUploader } from "../middlewares/upload.middleware.js";
+import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
 
 const customerRouter = Router();
+const proofUploader = createUploader("payment");
 
 customerRouter.use(protect);
 customerRouter.use(restrictTo("customer"));
+customerRouter.use(rateLimiter);
 
 customerRouter.get("/profile", getProfile);
 customerRouter.patch("/profile", updateProfile);
 customerRouter.post("/addresses", addAddress);
 customerRouter.delete("/addresses/:addressId", removeAddress);
 customerRouter.patch("/addresses/:addressId/default", setDefaultAddress);
+customerRouter.post("/topup", proofUploader.single("proofImage"), requestTopUp);
+customerRouter.get('/topup', getMyTopUpRequests);
+customerRouter.get('/topup/file/:requestId', getTopUpFile);
+customerRouter.get('/bookings', getMyBookings);
+customerRouter.get('/bookings/counts', getBookingCounts);
+customerRouter.get('/bookings/:id', getBookingDetails);
+customerRouter.post('/bookings', createBooking);
+customerRouter.patch('/bookings/:id/cancel', cancelBooking);
+customerRouter.patch('/bookings/:id/complete', completeBooking);
 
 export default customerRouter;
