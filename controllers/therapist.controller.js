@@ -2,6 +2,7 @@ import { Parser } from "json2csv";
 import TherapistProfile from "../models/therapist-profile.model.js";
 import Transaction from "../models/transaction.model.js";
 import User from "../models/user.model.js";
+import Booking from "../models/booking.model.js"
 import mongoose from "mongoose";
 
 // @desc    Get current therapist profile
@@ -156,6 +157,42 @@ export const requestWithdrawal = async (req, res, next) => {
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
+    next(error);
+  }
+};
+
+// @desc    Get upcoming confirmed bookings
+// @route   GET /api/therapist/bookings/upcoming
+export const getUpcomingBookings = async (req, res, next) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const bookings = await Booking.find({
+      therapistId: req.user._id,
+      status: 'confirmed',
+      'schedule.date': { $gte: today }
+    })
+    .populate('customerId', 'firstName lastName phoneNumber')
+    .sort('schedule.date schedule.startTime');
+
+    // Add a helper field for Google Maps URLs
+    const enhancedBookings = bookings.map(booking => {
+      const b = booking.toObject();
+      if (b.location && b.location.coordinates) {
+        const [lng, lat] = b.location.coordinates;
+        // Format: https://www.google.com/maps/search/?api=1&query=lat,lng
+        b.googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+      }
+      return b;
+    });
+
+    res.status(200).json({
+      success: true,
+      count: enhancedBookings.length,
+      data: enhancedBookings
+    });
+  } catch (error) {
     next(error);
   }
 };

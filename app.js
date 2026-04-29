@@ -12,6 +12,7 @@ import adminRouter from "./routes/admin.routes.js";
 import checkMaintenance from "./middlewares/maintenance.middleware.js";
 import therapistRouter from "./routes/therapist.routes.js";
 import scheduleRouter from "./routes/schedule.routes.js";
+import { createDummyBooking } from "./seeder/booking.seeder.js";
 
 const app = express();
 
@@ -30,6 +31,9 @@ app.use("/api/v1/users", userRouter);
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/schedule", scheduleRouter);
+
+// Seeder
+app.use("/api/v1/seed/booking", createDummyBooking);
 
 // Error Middleware
 app.use(errorMiddleware);
