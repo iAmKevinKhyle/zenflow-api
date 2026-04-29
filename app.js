@@ -11,6 +11,7 @@ import userRouter from "./routes/user.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 import checkMaintenance from "./middlewares/maintenance.middleware.js";
 import therapistRouter from "./routes/therapist.routes.js";
+import scheduleRouter from "./routes/schedule.routes.js";
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", userRouter);
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
+app.use("/api/v1/schedule", scheduleRouter);
 
 // Error Middleware
 app.use(errorMiddleware);
