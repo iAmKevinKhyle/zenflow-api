@@ -1,25 +1,7 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-
-// Define allowed upload types and their configs
-const UPLOAD_CONFIG = {
-  profile: {
-    folder: 'uploads/profiles/',
-    allowedTypes: /jpeg|jpg|png/,
-    maxSize: 2 * 1024 * 1024 // 2MB
-  },
-  document: {
-    folder: 'uploads/documents/',
-    allowedTypes: /pdf|doc|docx/,
-    maxSize: 10 * 1024 * 1024 // 10MB
-  },
-  payment: {
-    folder: 'uploads/payments/',
-    allowedTypes: /jpeg|jpg|png|pdf/,
-    maxSize: 5 * 1024 * 1024 // 5MB
-  }
-};
+import { UPLOAD_CONFIG } from '../config/upload.js';
 
 // Ensure folder exists
 const ensureDir = (dir) => {

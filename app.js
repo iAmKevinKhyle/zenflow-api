@@ -15,6 +15,7 @@ import checkMaintenance from "./middlewares/maintenance.middleware.js";
 import therapistRouter from "./routes/therapist.routes.js";
 import scheduleRouter from "./routes/schedule.routes.js";
 import customerRouter from "./routes/customer.routes.js";
+import fileRouter from "./routes/file.routes.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
+app.use("/api/v1/files", fileRouter);
 
 // Seeder
 app.use("/api/v1/seed/booking", createDummyBooking);

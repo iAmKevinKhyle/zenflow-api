@@ -32,7 +32,7 @@ const rateLimiter = rateLimit({
   legacyHeaders: false,
 
   skip: (req) => {
-    return req.user?.role === "Admin"; // adjust as needed
+    return req.user?.role?.toLowerCase() === "admin"; // adjust as needed
   },
 });
 
