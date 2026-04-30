@@ -2,7 +2,7 @@ import { Parser } from "json2csv";
 import TherapistProfile from "../models/therapist-profile.model.js";
 import Transaction from "../models/transaction.model.js";
 import User from "../models/user.model.js";
-import Booking from "../models/booking.model.js"
+import Booking from "../models/booking.model.js";
 import mongoose from "mongoose";
 
 // @desc    Get current therapist profile
@@ -10,10 +10,14 @@ import mongoose from "mongoose";
 export const getMyProfile = async (req, res, next) => {
   try {
     // req.user.id comes from the 'protect' middleware
-    const profile = await TherapistProfile.findOne({ userId: req.user._id }).populate('userId', 'firstName lastName email status walletBalance');
+    const profile = await TherapistProfile.findOne({
+      userId: req.user._id,
+    }).populate("userId", "firstName lastName email status walletBalance");
 
     if (!profile) {
-      return res.status(404).json({ success: false, message: 'Profile not found' });
+      return res
+        .status(404)
+        .json({ success: false, message: "Profile not found" });
     }
 
     res.status(200).json({ success: true, data: profile });
@@ -26,7 +30,8 @@ export const getMyProfile = async (req, res, next) => {
 // @route   PATCH /api/therapist/profile
 export const updateMyProfile = async (req, res, next) => {
   try {
-    const { bio, specialties, experience, availability, isAcceptingBookings } = req.body;
+    const { bio, specialties, experience, availability, isAcceptingBookings } =
+      req.body;
 
     // Filter fields to prevent therapists from self-verifying or changing their rating
     const updateData = {};
@@ -34,18 +39,19 @@ export const updateMyProfile = async (req, res, next) => {
     if (specialties) updateData.specialties = specialties;
     if (experience) updateData.experience = experience;
     if (availability) updateData.availability = availability;
-    if (isAcceptingBookings !== undefined) updateData.isAcceptingBookings = isAcceptingBookings;
+    if (isAcceptingBookings !== undefined)
+      updateData.isAcceptingBookings = isAcceptingBookings;
 
     const profile = await TherapistProfile.findOneAndUpdate(
       { userId: req.user._id },
       { $set: updateData },
-      { returnDocument: 'after', runValidators: true }
+      { returnDocument: "after", runValidators: true },
     );
 
     res.status(200).json({
       success: true,
-      message: 'Profile updated successfully',
-      data: profile
+      message: "Profile updated successfully",
+      data: profile,
     });
   } catch (error) {
     next(error);
@@ -69,13 +75,13 @@ export const getMyTransactions = async (req, res, next) => {
     }
 
     const transactions = await Transaction.find(query)
-      .sort('-createdAt')
-      .populate('bookingId', 'service schedule');
+      .sort("-createdAt")
+      .populate("bookingId", "service schedule");
 
     res.status(200).json({
       success: true,
       count: transactions.length,
-      data: transactions
+      data: transactions,
     });
   } catch (error) {
     next(error);
@@ -86,26 +92,32 @@ export const getMyTransactions = async (req, res, next) => {
 // @route   GET /api/therapist/transactions/export
 export const exportTransactionsCSV = async (req, res, next) => {
   try {
-    const transactions = await Transaction.find({ userId: req.user.id }).sort('-createdAt');
+    const transactions = await Transaction.find({ userId: req.user.id }).sort(
+      "-createdAt",
+    );
 
     if (!transactions.length) {
-      return res.status(404).json({ success: false, message: "No transactions to export" });
+      return res
+        .status(404)
+        .json({ success: false, message: "No transactions to export" });
     }
 
     const fields = [
-      { label: 'Date', value: (row) => row.createdAt.toLocaleDateString() },
-      { label: 'Type', value: 'type' },
-      { label: 'Amount', value: 'amount' },
-      { label: 'Commission', value: 'commission' },
-      { label: 'Status', value: 'status' },
-      { label: 'Reference', value: 'externalRef' }
+      { label: "Date", value: (row) => row.createdAt.toLocaleDateString() },
+      { label: "Type", value: "type" },
+      { label: "Amount", value: "amount" },
+      { label: "Commission", value: "commission" },
+      { label: "Status", value: "status" },
+      { label: "Reference", value: "externalRef" },
     ];
 
     const json2csvParser = new Parser({ fields });
     const csv = json2csvParser.parse(transactions);
 
-    res.header('Content-Type', 'text/csv');
-    res.attachment(`earnings_report_${new Date().toISOString().split('T')[0]}.csv`);
+    res.header("Content-Type", "text/csv");
+    res.attachment(
+      `earnings_report_${new Date().toISOString().split("T")[0]}.csv`,
+    );
     return res.send(csv);
   } catch (error) {
     next(error);
@@ -122,14 +134,19 @@ export const requestWithdrawal = async (req, res, next) => {
     const { amount, bankDetails } = req.body; // bankDetails: { accountName, accountNumber, bankName }
 
     // 1. Basic Validation
-    if (amount < 500) { // Example minimum withdrawal
-      return res.status(400).json({ success: false, message: "Minimum withdrawal is 500 PHP." });
+    if (amount < 500) {
+      // Example minimum withdrawal
+      return res
+        .status(400)
+        .json({ success: false, message: "Minimum withdrawal is 500 PHP." });
     }
 
     // 2. Check current balance
     const user = await User.findById(req.user._id).session(session);
     if (user.walletBalance < amount) {
-      return res.status(400).json({ success: false, message: "Insufficient balance." });
+      return res
+        .status(400)
+        .json({ success: false, message: "Insufficient balance." });
     }
 
     // 3. Deduct from wallet immediately (Lock the funds)
@@ -137,23 +154,28 @@ export const requestWithdrawal = async (req, res, next) => {
     await user.save({ session });
 
     // 4. Create a Payout Transaction
-    const transaction = await Transaction.create([{
-      userId: req.user._id,
-      type: 'payout',
-      amount: amount,
-      status: 'pending',
-      externalRef: `PAYOUT-${bankDetails.bankName}-${bankDetails.accountNumber.slice(-4)}`
-    }], { session });
+    const transaction = await Transaction.create(
+      [
+        {
+          userId: req.user._id,
+          type: "payout",
+          amount: amount,
+          status: "pending",
+          externalRef: `PAYOUT-${bankDetails.bankName}-${bankDetails.accountNumber.slice(-4)}`,
+        },
+      ],
+      { session },
+    );
 
     await session.commitTransaction();
     session.endSession();
 
     res.status(200).json({
       success: true,
-      message: "Withdrawal request submitted. Funds are currently on hold for review.",
-      newBalance: user.walletBalance
+      message:
+        "Withdrawal request submitted. Funds are currently on hold for review.",
+      newBalance: user.walletBalance,
     });
-
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
@@ -170,14 +192,14 @@ export const getUpcomingBookings = async (req, res, next) => {
 
     const bookings = await Booking.find({
       therapistId: req.user._id,
-      status: 'confirmed',
-      'schedule.date': { $gte: today }
+      status: "confirmed",
+      "schedule.date": { $gte: today },
     })
-    .populate('customerId', 'firstName lastName phoneNumber')
-    .sort('schedule.date schedule.startTime');
+      .populate("customerId", "firstName lastName phoneNumber")
+      .sort("schedule.date schedule.startTime");
 
     // Add a helper field for Google Maps URLs
-    const enhancedBookings = bookings.map(booking => {
+    const enhancedBookings = bookings.map((booking) => {
       const b = booking.toObject();
       if (b.location && b.location.coordinates) {
         const [lng, lat] = b.location.coordinates;
@@ -190,7 +212,7 @@ export const getUpcomingBookings = async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: enhancedBookings.length,
-      data: enhancedBookings
+      data: enhancedBookings,
     });
   } catch (error) {
     next(error);
@@ -210,14 +232,15 @@ export const getTherapistStats = async (req, res, next) => {
     endOfToday.setHours(23, 59, 59, 999);
 
     // 2. Fetch Profile Info (Rating & Wallet)
-    const profile = await TherapistProfile.findOne({ userId: therapistId })
-      .populate('userId', 'walletBalance');
+    const profile = await TherapistProfile.findOne({
+      userId: therapistId,
+    }).populate("userId", "walletBalance");
 
     // 3. Today's Bookings Count
     const todaysBookings = await Booking.countDocuments({
       therapistId,
-      'schedule.date': { $gte: startOfToday, $lte: endOfToday },
-      status: { $ne: 'cancelled' }
+      "schedule.date": { $gte: startOfToday, $lte: endOfToday },
+      status: { $ne: "cancelled" },
     });
 
     // 4. Today's Earnings (Completed Payments)
@@ -225,30 +248,34 @@ export const getTherapistStats = async (req, res, next) => {
       {
         $match: {
           userId: new mongoose.Types.ObjectId(therapistId),
-          type: 'payment',
-          status: 'completed',
-          createdAt: { $gte: startOfToday, $lte: endOfToday }
-        }
+          type: "payment",
+          status: "completed",
+          createdAt: { $gte: startOfToday, $lte: endOfToday },
+        },
       },
       {
         $group: {
           _id: null,
-          total: { $sum: { $subtract: ["$amount", "$commission"] } }
-        }
-      }
+          total: { $sum: { $subtract: ["$amount", "$commission"] } },
+        },
+      },
     ]);
 
     // 5. Monthly Completion Rate
-    const firstDayOfMonth = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
+    const firstDayOfMonth = new Date(
+      startOfToday.getFullYear(),
+      startOfToday.getMonth(),
+      1,
+    );
     const monthlyTotal = await Booking.countDocuments({
       therapistId,
-      'schedule.date': { $gte: firstDayOfMonth },
-      status: { $in: ['completed', 'cancelled'] }
+      "schedule.date": { $gte: firstDayOfMonth },
+      status: { $in: ["completed", "cancelled"] },
     });
     const monthlyCompleted = await Booking.countDocuments({
       therapistId,
-      'schedule.date': { $gte: firstDayOfMonth },
-      status: 'completed'
+      "schedule.date": { $gte: firstDayOfMonth },
+      status: "completed",
     });
 
     res.status(200).json({
@@ -258,14 +285,15 @@ export const getTherapistStats = async (req, res, next) => {
         rating: profile.ratingAverage,
         today: {
           bookings: todaysBookings,
-          earnings: todaysEarnings[0]?.total || 0
+          earnings: todaysEarnings[0]?.total || 0,
         },
         performance: {
-          monthlyCompletionRate: monthlyTotal > 0 
-            ? Math.round((monthlyCompleted / monthlyTotal) * 100) 
-            : 100
-        }
-      }
+          monthlyCompletionRate:
+            monthlyTotal > 0
+              ? Math.round((monthlyCompleted / monthlyTotal) * 100)
+              : 100,
+        },
+      },
     });
   } catch (error) {
     next(error);
@@ -277,16 +305,72 @@ export const getTherapistStats = async (req, res, next) => {
 export const confirmBooking = async (req, res, next) => {
   try {
     const booking = await Booking.findOneAndUpdate(
-      { _id: req.params.id, therapistId: req.user._id, status: 'pending' },
-      { status: 'confirmed' },
-      { returnDocument: 'after' }
+      { _id: req.params.id, therapistId: req.user._id, status: "pending" },
+      { status: "confirmed" },
+      { returnDocument: "after" },
     );
 
     if (!booking) {
-      return res.status(404).json({ success: false, message: "Pending booking not found." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Pending booking not found." });
     }
 
-    res.status(200).json({ success: true, message: "Booking confirmed!", data: booking });
+    res
+      .status(200)
+      .json({ success: true, message: "Booking confirmed!", data: booking });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    upload therapist license
+// @route   post /api/therapist/upload-license
+export const uploadLicense = async (req, res, next) => {
+  try {
+    if (!req.file)
+      return res.status(400).json({ message: "Please upload a license." });
+
+    const profile = await TherapistProfile.findOneAndUpdate(
+      { userId: req.user._id },
+      { licenseUrl: req.file.path },
+      { new: true },
+    );
+
+    if (!profile) {
+      return res.status(404).json({ message: "Therapist profile not found." });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "License successfully updated",
+      data: { licenseUrl: profile.licenseUrl },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    upload therapist government id
+// @route   post /api/therapist/upload-id
+export const uploadGovernmentId = async (req, res, next) => {
+  try {
+    if (!req.file)
+      return res
+        .status(400)
+        .json({ message: "Please upload a government id." });
+
+    const profile = await TherapistProfile.findOneAndUpdate(
+      { userId: req.user._id },
+      { governmentIdUrl: req.file.path },
+      { new: true },
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Government id successfully updated",
+      data: { licenseUrl: profile.governmentIdUrl },
+    });
   } catch (error) {
     next(error);
   }

@@ -9,7 +9,7 @@ const therapistSchema = new mongoose.Schema(
     },
     bio: {
       type: String,
-      trime: true,
+      trim: true,
       maxLength: 500,
     },
     specialties: {

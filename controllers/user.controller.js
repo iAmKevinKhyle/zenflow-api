@@ -68,3 +68,25 @@ export const suspendUser = async (req, res, next) => {
     next(error);
   }
 };
+
+// @desc    Suspend user by ID
+// @route   GET /api/users/profile/upload
+export const uploadProfilePicture = async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: "Please upload an image." });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { profileUrl: req.file.path },
+      { new: true }
+    );
+
+    res.status(200).json({ 
+      success: true, 
+      message: "Profile picture updated", 
+      data: { profileUrl: user.profileUrl } 
+    });
+  } catch (error) {
+    next(error);
+  }
+};

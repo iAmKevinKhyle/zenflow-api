@@ -6,7 +6,7 @@ export const UPLOAD_CONFIG = {
   },
   document: {
     folder: 'uploads/documents/',
-    allowedTypes: /pdf|doc|docx/,
+    allowedTypes: /pdf|doc|docx|jpeg|jpg|png/,
     maxSize: 10 * 1024 * 1024 // 10MB
   },
   payment: {
