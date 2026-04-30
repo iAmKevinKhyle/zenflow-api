@@ -1,5 +1,6 @@
 import User from "../models/user.model.js";
 import TherapistProfile from "../models/therapist-profile.model.js";
+import { deleteUploadedFileAsync } from "../middlewares/upload.middleware.js";
 
 // @desc    Get All Users
 // @route   GET /api/users
@@ -57,12 +58,12 @@ export const suspendUser = async (req, res, next) => {
     if (!user) return res.status(404).json({ message: "User not found" });
 
     // Update User status
-    user.status = 'suspended';
+    user.status = "suspended";
     await user.save();
 
-    res.status(200).json({ 
-      success: true, 
-      message: "User suspended successfully."
+    res.status(200).json({
+      success: true,
+      message: "User suspended successfully.",
     });
   } catch (error) {
     next(error);
@@ -73,19 +74,32 @@ export const suspendUser = async (req, res, next) => {
 // @route   GET /api/users/profile/upload
 export const uploadProfilePicture = async (req, res, next) => {
   try {
-    if (!req.file) return res.status(400).json({ message: "Please upload an image." });
+    if (!req.file) {
+      return res.status(400).json({ message: "Please upload an image." });
+    }
 
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { profileUrl: req.file.path },
-      { new: true }
-    );
+    // 1. Get current user (before update)
+    const existingUser = await User.findById(req.user._id);
 
-    res.status(200).json({ 
-      success: true, 
-      message: "Profile picture updated", 
-      data: { profileUrl: user.profileUrl } 
+    if (!existingUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // 2. Delete old profile picture
+    if (existingUser.profileUrl) {
+      await deleteUploadedFileAsync(existingUser.profileUrl);
+    }
+
+    // 3. Update with new file
+    existingUser.profileUrl = req.file.path;
+    await existingUser.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Profile picture updated",
+      data: { profileUrl: existingUser.profileUrl },
     });
+
   } catch (error) {
     next(error);
   }

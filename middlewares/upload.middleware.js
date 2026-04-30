@@ -49,3 +49,25 @@ export const createUploader = (type = 'document') => {
     fileFilter
   });
 };
+
+export const deleteUploadedFileAsync = async (filePath) => {
+  try {
+    if (!filePath) return;
+
+    const normalizedPath = path.resolve(filePath);
+    const uploadsRoot = path.resolve('uploads');
+
+    if (!normalizedPath.startsWith(uploadsRoot)) {
+      throw new Error('Invalid file path');
+    }
+
+    await fs.promises.unlink(normalizedPath);
+    console.log(`File deleted: ${normalizedPath}`);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      console.warn('File already deleted or not found');
+    } else {
+      console.error('Error deleting file:', error.message);
+    }
+  }
+};

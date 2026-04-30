@@ -4,6 +4,7 @@ import Transaction from "../models/transaction.model.js";
 import User from "../models/user.model.js";
 import Booking from "../models/booking.model.js";
 import mongoose from "mongoose";
+import { deleteUploadedFileAsync } from "../middlewares/upload.middleware.js";
 
 // @desc    Get current therapist profile
 // @route   GET /api/therapist/profile
@@ -328,24 +329,34 @@ export const confirmBooking = async (req, res, next) => {
 // @route   post /api/therapist/upload-license
 export const uploadLicense = async (req, res, next) => {
   try {
-    if (!req.file)
+    if (!req.file) {
       return res.status(400).json({ message: "Please upload a license." });
+    }
 
-    const profile = await TherapistProfile.findOneAndUpdate(
-      { userId: req.user._id },
-      { licenseUrl: req.file.path },
-      { new: true },
-    );
+    // 1. Fetch existing profile
+    const profile = await TherapistProfile.findOne({
+      userId: req.user._id,
+    });
 
     if (!profile) {
       return res.status(404).json({ message: "Therapist profile not found." });
     }
+
+    // 2. Delete old license (if exists)
+    if (profile.licenseUrl) {
+      await deleteUploadedFileAsync(profile.licenseUrl);
+    }
+
+    // 3. Save new license
+    profile.licenseUrl = req.file.path;
+    await profile.save();
 
     res.status(200).json({
       success: true,
       message: "License successfully updated",
       data: { licenseUrl: profile.licenseUrl },
     });
+
   } catch (error) {
     next(error);
   }
@@ -355,22 +366,36 @@ export const uploadLicense = async (req, res, next) => {
 // @route   post /api/therapist/upload-id
 export const uploadGovernmentId = async (req, res, next) => {
   try {
-    if (!req.file)
+    if (!req.file) {
       return res
         .status(400)
         .json({ message: "Please upload a government id." });
+    }
 
-    const profile = await TherapistProfile.findOneAndUpdate(
-      { userId: req.user._id },
-      { governmentIdUrl: req.file.path },
-      { new: true },
-    );
+    // 1. Get existing profile
+    const profile = await TherapistProfile.findOne({
+      userId: req.user._id,
+    });
+
+    if (!profile) {
+      return res.status(404).json({ message: "Therapist profile not found" });
+    }
+
+    // 2. Delete old government ID (if exists)
+    if (profile.governmentIdUrl) {
+      await deleteUploadedFileAsync(profile.governmentIdUrl);
+    }
+
+    // 3. Save new file path
+    profile.governmentIdUrl = req.file.path;
+    await profile.save();
 
     res.status(200).json({
       success: true,
       message: "Government id successfully updated",
-      data: { licenseUrl: profile.governmentIdUrl },
+      data: { governmentIdUrl: profile.governmentIdUrl }, // ✅ fixed key
     });
+
   } catch (error) {
     next(error);
   }
