@@ -24,7 +24,7 @@ export const getAllUsers = async (req, res, next) => {
 // @route   GET /api/users/:id
 export const getUser = async (req, res, next) => {
   try {
-    const user = await User.findById(req.params.id);
+    const user = await User.findById(req.params.id).select("-password");
 
     if (!user) {
       return res

@@ -38,7 +38,7 @@ const advancedUserResults = (model, populate) => async (req, res, next) => {
   }
 
   // 5. Initialize the Mongoose Query
-  query = model.find(finalQuery);
+  query = model.find(finalQuery).select('-password');;
 
   // 6. Select Fields
   // todo: fix select fields, its only returning _id

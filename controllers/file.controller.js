@@ -9,7 +9,6 @@ import TherapistProfile from '../models/therapist-profile.model.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-
 // @desc    View/Stream an uploaded file
 // @route   GET /api/files/:type/:filename
 export const getFile = async (req, res, next) => {
@@ -38,6 +37,24 @@ export const getFile = async (req, res, next) => {
     }
 
     const filePath = path.join(__dirname, '..', folder, filename);
+    if (!fs.existsSync(filePath)) return res.status(404).json({ message: "File not found" });
+
+    res.sendFile(filePath);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    View avatar
+// @route   GET /api/files/avatar/:filename
+export const getAvatar = async (req, res, next) => {  
+  try {
+    const { filename } = req.params;
+    const folder = FOLDER_LOC.profile;
+    
+    const filePath = path.join(__dirname, '..', folder, filename);
+    console.log(filePath);
+    
     if (!fs.existsSync(filePath)) return res.status(404).json({ message: "File not found" });
 
     res.sendFile(filePath);
