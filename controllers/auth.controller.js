@@ -81,6 +81,8 @@ export const createUser = async (req, res, next) => {
           email,
           password: hashedPassword,
           role,
+          firstName,
+          lastName,
           status: role === "therapist" ? "pending_verification" : "active",
           walletBalance: 0, // Initialize wallet
         },
