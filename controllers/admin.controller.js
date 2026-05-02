@@ -284,6 +284,106 @@ export const getRevenueReport = async (req, res, next) => {
   }
 };
 
+// @desc    Get dashboard analytics
+// @route   GET /api/admin/topup
+export const getDashboardAnalytics = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    // 📅 Date filter
+    const dateQuery = {};
+    if (startDate || endDate) {
+      dateQuery.createdAt = {};
+      if (startDate) dateQuery.createdAt.$gte = new Date(startDate);
+      if (endDate) dateQuery.createdAt.$lte = new Date(endDate);
+    }
+
+    // 💰 Revenue + Booking Metrics
+    const revenueReport = await Transaction.aggregate([
+      {
+        $match: {
+          ...dateQuery,
+          type: "payment",
+          status: "completed",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalGMV: { $sum: "$amount" },
+          totalRevenue: { $sum: "$commission" },
+          totalBookings: { $sum: 1 },
+          avgBookingValue: { $avg: "$amount" },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          totalGMV: 1,
+          totalRevenue: 1,
+          totalBookings: 1,
+          avgBookingValue: { $round: ["$avgBookingValue", 2] },
+          therapistEarnings: { $subtract: ["$totalGMV", "$totalRevenue"] },
+        },
+      },
+    ]);
+
+    // 💸 Cash Flow (Top-ups)
+    const cashFlow = await Transaction.aggregate([
+      {
+        $match: {
+          ...dateQuery,
+          type: "topup",
+          status: "completed",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalCashIn: { $sum: "$amount" },
+        },
+      },
+    ]);
+
+    // 👥 Platform Stats
+    const [totalUsers, pendingVerifications] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ status: "pending_verification" }),
+    ]);
+
+    // 📊 Normalize results
+    const metrics = revenueReport[0] || {
+      totalGMV: 0,
+      totalRevenue: 0,
+      totalBookings: 0,
+      avgBookingValue: 0,
+      therapistEarnings: 0,
+    };
+
+    const topupStats = cashFlow[0] || { totalCashIn: 0 };
+
+    // 🚀 Response
+    res.status(200).json({
+      success: true,
+      data: {
+        overview: {
+          totalUsers,
+          pendingVerifications,
+        },
+        revenue: metrics,
+        cashFlow: topupStats,
+        period: {
+          start: startDate || "All Time",
+          end: endDate || "Now",
+        },
+      },
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Toggle Maintenance Mode
 // @route   PATCH /api/v1/admin/settings/maintenance
 export const toggleMaintenance = async (req, res, next) => {
@@ -332,7 +432,10 @@ export const getTopUpRequest = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const requests = await TopUpRequest.findOne({ _id: id });
+    const requests = await TopUpRequest.findOne({ _id: id }).populate(
+      "customerId",
+      "firstName lastName",
+    );
 
     res.status(200).json({
       success: true,
