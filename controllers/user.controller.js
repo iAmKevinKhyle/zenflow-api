@@ -121,7 +121,6 @@ export const uploadProfilePicture = async (req, res, next) => {
       message: "Profile picture updated",
       data: { profileUrl: existingUser.profileUrl },
     });
-
   } catch (error) {
     next(error);
   }
