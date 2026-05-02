@@ -21,7 +21,7 @@ adminRouter.use(restrictTo("admin"));
 adminRouter.use(rateLimiter);
 
 adminRouter.patch("/verify/:id", verifyTherapist);
-adminRouter.get("/topup", advancedResults(TopUpRequest), (req, res) => {res.status(200).json(res.advancedResults)});
+adminRouter.get("/topup", advancedResults(TopUpRequest, "customerId", "firstName lastName"), (req, res) => {res.status(200).json(res.advancedResults)});
 adminRouter.get("/topup/:id", getTopUpRequest);
 adminRouter.patch("/topup/:id", processTopUp);
 adminRouter.get("/stats", getPlatformStats);

@@ -1,4 +1,4 @@
-const advancedResults = (model, populate) => async (req, res, next) => {
+const advancedResults = (model, populate, populateCol = "") => async (req, res, next) => {
   let query;
 
   // 1. Copy req.query
@@ -68,7 +68,7 @@ const advancedResults = (model, populate) => async (req, res, next) => {
   query = query.skip(skip).limit(limit);
 
   if (populate) {
-    query = query.populate(populate);
+    query = query.populate(populate, populateCol);
   }
 
   // 9. Execute Query
