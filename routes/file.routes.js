@@ -5,7 +5,7 @@ import { rateLimiter } from '../middlewares/rateLimiter.middleware.js';
 
 const fileRouter = Router();
 
-// fileRouter.use(rateLimiter);
+fileRouter.use(rateLimiter);
 
 // Secure the route
 fileRouter.get('/avatar/:filename', getAvatar);

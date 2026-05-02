@@ -70,6 +70,28 @@ export const suspendUser = async (req, res, next) => {
   }
 };
 
+// @desc    Activate user by ID
+// @route   GET /api/users/suspend/:id
+export const activateUser = async (req, res, next) => {
+  try {
+    const userId = req.params.id;
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    // Update User status
+    user.status = "active";
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: "User activated successfully.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Suspend user by ID
 // @route   GET /api/users/profile/upload
 export const uploadProfilePicture = async (req, res, next) => {

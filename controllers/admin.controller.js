@@ -3,8 +3,8 @@ import User from "../models/user.model.js";
 import TopUpRequest from "../models/top-up.model.js";
 import Transaction from "../models/transaction.model.js";
 import Settings from "../models/setting.model.js";
-import path from 'path';
-import fs from 'fs';
+import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
 import { sendApplicationStatusEmail } from "../utils/send-email.js";
 import { createApplicationStatusEmail } from "../utils/email-templates.js";
@@ -179,7 +179,7 @@ export const viewDocument = async (req, res, next) => {
         message: "Requested document not found",
       });
     }
-    
+
     // Resolve safe absolute path
     const uploadsDir = path.resolve(__dirname, "..");
     const filePath = path.resolve(uploadsDir, relativePath);
@@ -232,9 +232,9 @@ export const getRevenueReport = async (req, res, next) => {
       {
         $match: {
           ...dateQuery,
-          type: 'payment', // We only care about service payments for revenue
-          status: 'completed'
-        }
+          type: "payment", // We only care about service payments for revenue
+          status: "completed",
+        },
       },
       {
         $group: {
@@ -242,8 +242,8 @@ export const getRevenueReport = async (req, res, next) => {
           totalGMV: { $sum: "$amount" },
           totalRevenue: { $sum: "$commission" },
           totalBookings: { $sum: 1 },
-          avgBookingValue: { $avg: "$amount" }
-        }
+          avgBookingValue: { $avg: "$amount" },
+        },
       },
       {
         $project: {
@@ -252,27 +252,32 @@ export const getRevenueReport = async (req, res, next) => {
           totalRevenue: 1,
           totalBookings: 1,
           avgBookingValue: { $round: ["$avgBookingValue", 2] },
-          therapistEarnings: { $subtract: ["$totalGMV", "$totalRevenue"] }
-        }
-      }
+          therapistEarnings: { $subtract: ["$totalGMV", "$totalRevenue"] },
+        },
+      },
     ]);
 
     // 3. Get Top-up stats (Cash Flow In)
     const topUpStats = await Transaction.aggregate([
-      { $match: { ...dateQuery, type: 'topup', status: 'completed' } },
-      { $group: { _id: null, totalCashIn: { $sum: "$amount" } } }
+      { $match: { ...dateQuery, type: "topup", status: "completed" } },
+      { $group: { _id: null, totalCashIn: { $sum: "$amount" } } },
     ]);
 
     res.status(200).json({
       success: true,
       data: {
-        metrics: report[0] || { totalGMV: 0, totalRevenue: 0, totalBookings: 0, therapistEarnings: 0 },
+        metrics: report[0] || {
+          totalGMV: 0,
+          totalRevenue: 0,
+          totalBookings: 0,
+          therapistEarnings: 0,
+        },
         cashFlow: topUpStats[0] || { totalCashIn: 0 },
         period: {
-          start: startDate || 'All Time',
-          end: endDate || 'Now'
-        }
-      }
+          start: startDate || "All Time",
+          end: endDate || "Now",
+        },
+      },
     });
   } catch (error) {
     next(error);
@@ -299,6 +304,39 @@ export const toggleMaintenance = async (req, res, next) => {
       success: true,
       message: `System mode updated: ${maintenanceMode ? "Maintenance" : "Live"}`,
       data: settings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get all top-up requests
+// @route   GET /api/admin/topup
+export const getAllTopUpRequests = async (req, res, next) => {
+  try {
+    const requests = await TopUpRequest.find().sort("-createdAt");
+
+    res.status(200).json({
+      success: true,
+      count: requests.length,
+      data: requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get top-up requests by id
+// @route   GET /api/admin/topup/:id
+export const getTopUpRequest = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const requests = await TopUpRequest.findOne({ _id: id });
+
+    res.status(200).json({
+      success: true,
+      data: requests,
     });
   } catch (error) {
     next(error);
