@@ -6,7 +6,6 @@ import {
   getDashboardAnalytics,
   getRevenueReport,
   getTopUpRequest,
-  isMaintenance,
   processTopUp,
   toggleMaintenance,
   verifyTherapist,
@@ -29,6 +28,5 @@ adminRouter.get("/stats", getDashboardAnalytics);
 adminRouter.patch("/settings/maintenance", toggleMaintenance);
 adminRouter.get("/reports/revenue", getRevenueReport);
 adminRouter.get("/documents/:therapistId", viewDocument);
-adminRouter.get("/maintenance", isMaintenance);
 
 export default adminRouter;

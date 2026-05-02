@@ -16,6 +16,7 @@ import therapistRouter from "./routes/therapist.routes.js";
 import scheduleRouter from "./routes/schedule.routes.js";
 import customerRouter from "./routes/customer.routes.js";
 import fileRouter from "./routes/file.routes.js";
+import publicRouter from "./routes/public.routes.js";
 
 const app = express();
 
@@ -24,6 +25,8 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
+
+app.use("/api/v1/public", publicRouter);
 
 // Global Maintenance Check
 app.use(checkMaintenance);

@@ -19,7 +19,7 @@ const profileUploader = createUploader('profile');
 userRouter.use(protect);
 userRouter.use(rateLimiter);
 
-userRouter.get("/", restrictTo('admin'), advancedResults(User), (req, res) => {res.status(200).json(res.advancedResults)});
+userRouter.get("/", advancedResults(User), (req, res) => {res.status(200).json(res.advancedResults)});
 userRouter.get("/:id", getUser);
 userRouter.patch("/suspend/:id", restrictTo('admin'), suspendUser);
 userRouter.patch("/activate/:id", restrictTo('admin'), activateUser);

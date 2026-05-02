@@ -20,6 +20,8 @@ import {
 } from "../controllers/customer.controller.js";
 import { createUploader } from "../middlewares/upload.middleware.js";
 import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
+import User from "../models/user.model.js";
+import advancedResults from "../middlewares/advanced-results.middleware.js";
 
 const customerRouter = Router();
 const proofUploader = createUploader("payment");
@@ -44,5 +46,6 @@ customerRouter.patch('/bookings/:id/cancel', cancelBooking);
 customerRouter.patch('/bookings/:id/complete', completeBooking);
 customerRouter.post('/reviews', upsertReview);
 customerRouter.get('/reviews/booking/:bookingId', getReviewByBooking);
+customerRouter.get('/therapists', advancedResults(User), (req, res) => {res.status(200).json(res.advancedResults)});
 
 export default customerRouter;
