@@ -1,13 +1,12 @@
-const advancedUserResults = (model, populate) => async (req, res, next) => {
+const advancedResults = (model, populate) => async (req, res, next) => {
   let query;
 
   // 1. Copy req.query
   const reqQuery = { ...req.query };
 
   // 2. Fields to exclude from direct matching
-  // todo: add filtering using specialty
-  const removeFields = ['select', 'sort', 'page', 'limit', 'search'];
-  removeFields.forEach(param => delete reqQuery[param]);
+  const removeFields = ["select", "sort", "page", "limit", "search"];
+  removeFields.forEach((param) => delete reqQuery[param]);
 
   // 3. Create query string for basic filtering (role, status, etc.)
   let queryStr = JSON.stringify(reqQuery);
@@ -17,43 +16,48 @@ const advancedUserResults = (model, populate) => async (req, res, next) => {
   // Todo: Fix full name and name search capability
   if (req.query.search) {
     const searchKeyword = req.query.search.trim();
-    
+
     // We use $or to search across multiple fields
     finalQuery.$or = [
-      { email: { $regex: searchKeyword, $options: 'i' } },
-      { firstName: { $regex: searchKeyword, $options: 'i' } },
-      { lastName: { $regex: searchKeyword, $options: 'i' } }
+      { email: { $regex: searchKeyword, $options: "i" } },
+      { firstName: { $regex: searchKeyword, $options: "i" } },
+      { lastName: { $regex: searchKeyword, $options: "i" } },
     ];
 
     // Optional: Handle "First Last" full name search
-    const nameParts = searchKeyword.split(' ');
+    const nameParts = searchKeyword.split(" ");
     if (nameParts.length > 1) {
       finalQuery.$or.push({
         $and: [
-          { firstName: { $regex: nameParts[0], $options: 'i' } },
-          { lastName: { $regex: nameParts[nameParts.length - 1], $options: 'i' } }
-        ]
+          { firstName: { $regex: nameParts[0], $options: "i" } },
+          {
+            lastName: {
+              $regex: nameParts[nameParts.length - 1],
+              $options: "i",
+            },
+          },
+        ],
       });
     }
   }
 
   // 5. Initialize the Mongoose Query
-  query = model.find(finalQuery).select('-password');;
+  query = model.find(finalQuery).select("-password");
 
   // 6. Select Fields
   // todo: fix select fields, its only returning _id
   if (req.query.select) {
-    const fields = req.query.select.split(',').join(' ');
+    const fields = req.query.select.split(",").join(" ");
     query = query.select(fields);
   }
 
   // 7. Sort
   // todo: test sort capability
   if (req.query.sort) {
-    const sortBy = req.query.sort.split(',').join(' ');
+    const sortBy = req.query.sort.split(",").join(" ");
     query = query.sort(sortBy);
   } else {
-    query = query.sort('-createdAt');
+    query = query.sort("-createdAt");
   }
 
   // 8. Pagination Logic
@@ -73,7 +77,7 @@ const advancedUserResults = (model, populate) => async (req, res, next) => {
   // 10. Get total count for metadata (including filters/search)
   const total = await model.countDocuments(finalQuery);
 
-  res.advancedUserResults = {
+  res.advancedResults = {
     success: true,
     count: results.length,
     pagination: {
@@ -81,12 +85,12 @@ const advancedUserResults = (model, populate) => async (req, res, next) => {
       page,
       pages: Math.ceil(total / limit),
       hasNextPage: page * limit < total,
-      hasPrevPage: page > 1
+      hasPrevPage: page > 1,
     },
-    data: results
+    data: results,
   };
 
   next();
 };
 
-export default advancedUserResults;
+export default advancedResults;

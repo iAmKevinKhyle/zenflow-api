@@ -11,6 +11,8 @@ import {
   verifyTherapist,
   viewDocument,
 } from "../controllers/admin.controller.js";
+import TopUpRequest from "../models/top-up.model.js";
+import advancedResults from "../middlewares/advanced-results.middleware.js";
 
 const adminRouter = Router();
 
@@ -19,7 +21,7 @@ adminRouter.use(restrictTo("admin"));
 adminRouter.use(rateLimiter);
 
 adminRouter.patch("/verify/:id", verifyTherapist);
-adminRouter.get("/topup", getAllTopUpRequests);
+adminRouter.get("/topup", advancedResults(TopUpRequest), (req, res) => {res.status(200).json(res.advancedResults)});
 adminRouter.get("/topup/:id", getTopUpRequest);
 adminRouter.patch("/topup/:id", processTopUp);
 adminRouter.get("/stats", getPlatformStats);
