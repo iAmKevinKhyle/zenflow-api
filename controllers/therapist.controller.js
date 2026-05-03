@@ -267,164 +267,235 @@ export const getUpcomingBookings = async (req, res, next) => {
 export const getTherapistStats = async (req, res, next) => {
   try {
     const therapistId = req.user._id;
+    const therapistObjectId = new mongoose.Types.ObjectId(therapistId);
 
-    // 1. Define Time Ranges
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    // -------------------------
+    // 📅 Time Ranges
+    // -------------------------
+    const now = new Date();
+
+    const startOfToday = new Date(now.setHours(0, 0, 0, 0));
 
     const startOfWeek = new Date(startOfToday);
     startOfWeek.setDate(startOfToday.getDate() - startOfToday.getDay());
 
-    // 2. Fetch Profile & User
+    const startOfLastWeek = new Date(startOfWeek);
+    startOfLastWeek.setDate(startOfWeek.getDate() - 7);
+
+    const firstDayOfMonth = new Date(
+      startOfToday.getFullYear(),
+      startOfToday.getMonth(),
+      1,
+    );
+
+    // -------------------------
+    // 👤 Profile
+    // -------------------------
     const profile = await TherapistProfile.findOne({
       userId: therapistId,
     }).populate("userId", "walletBalance firstName lastName");
 
-    // 3. Today's Bookings
-    const todaysBookings = await Booking.countDocuments({
-      therapistId,
-      "schedule.date": { $gte: startOfToday },
-      status: { $ne: "cancelled" },
-    });
+    if (!profile) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Profile not found" });
+    }
 
-    // 4. Aggregate Transactions for Stats Array
-    // This fetches Today, Week, Lifetime, and Pending in one go
-    const transactionStats = await Transaction.aggregate([
-      {
-        $match: {
-          userId: new mongoose.Types.ObjectId(therapistId),
+    // -------------------------
+    // 📊 Parallel Queries (faster)
+    // -------------------------
+    const [todaysBookings, transactionStats, monthlyStats] = await Promise.all([
+      Booking.countDocuments({
+        therapistId,
+        "schedule.date": { $gte: startOfToday },
+        status: { $ne: "cancelled" },
+      }),
+
+      Transaction.aggregate([
+        { $match: { userId: therapistObjectId } },
+        {
+          $group: {
+            _id: null,
+
+            todayEarnings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$type", "payment"] },
+                      { $eq: ["$status", "completed"] },
+                      { $gte: ["$createdAt", startOfToday] },
+                    ],
+                  },
+                  { $subtract: ["$amount", "$commission"] },
+                  0,
+                ],
+              },
+            },
+
+            weekEarnings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$type", "payment"] },
+                      { $eq: ["$status", "completed"] },
+                      { $gte: ["$createdAt", startOfWeek] },
+                    ],
+                  },
+                  { $subtract: ["$amount", "$commission"] },
+                  0,
+                ],
+              },
+            },
+
+            lifetimeEarnings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$type", "payment"] },
+                      { $eq: ["$status", "completed"] },
+                    ],
+                  },
+                  { $subtract: ["$amount", "$commission"] },
+                  0,
+                ],
+              },
+            },
+
+            pendingPayout: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$type", "payout"] },
+                      { $eq: ["$status", "pending"] },
+                    ],
+                  },
+                  "$amount",
+                  0,
+                ],
+              },
+            },
+
+            previousWeekEarnings: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$type", "payment"] },
+                      { $eq: ["$status", "completed"] },
+                      { $gte: ["$createdAt", startOfLastWeek] },
+                      { $lt: ["$createdAt", startOfWeek] },
+                    ],
+                  },
+                  { $subtract: ["$amount", "$commission"] },
+                  0,
+                ],
+              },
+            },
+          },
         },
-      },
-      {
-        $group: {
-          _id: null,
-          todayEarnings: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$type", "payment"] },
-                    { $eq: ["$status", "completed"] },
-                    { $gte: ["$createdAt", startOfToday] },
-                  ],
-                },
-                { $subtract: ["$amount", "$commission"] },
-                0,
-              ],
-            },
+      ]),
+
+      Booking.aggregate([
+        {
+          $match: {
+            therapistId: therapistObjectId,
+            "schedule.date": { $gte: firstDayOfMonth },
           },
-          weekEarnings: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$type", "payment"] },
-                    { $eq: ["$status", "completed"] },
-                    { $gte: ["$createdAt", startOfWeek] },
-                  ],
-                },
-                { $subtract: ["$amount", "$commission"] },
-                0,
-              ],
-            },
-          },
-          lifetimeEarnings: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$type", "payment"] },
-                    { $eq: ["$status", "completed"] },
-                  ],
-                },
-                { $subtract: ["$amount", "$commission"] },
-                0,
-              ],
-            },
-          },
-          pendingPayout: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ["$type", "withdrawal"] },
-                    { $eq: ["$status", "pending"] },
-                  ],
-                },
-                "$amount",
-                0,
-              ],
+        },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            completed: {
+              $sum: {
+                $cond: [{ $eq: ["$status", "completed"] }, 1, 0],
+              },
             },
           },
         },
-      },
+      ]),
     ]);
 
-    const statsData = transactionStats[0] || {
+    // -------------------------
+    // 📦 Safe Defaults
+    // -------------------------
+    const statsData = transactionStats[0] ?? {
       todayEarnings: 0,
       weekEarnings: 0,
       lifetimeEarnings: 0,
       pendingPayout: 0,
     };
 
-    // 5. Monthly Completion Rate Logic
-    const firstDayOfMonth = new Date(
-      startOfToday.getFullYear(),
-      startOfToday.getMonth(),
-      1,
-    );
-    const monthlyStats = await Booking.aggregate([
-      {
-        $match: {
-          therapistId: new mongoose.Types.ObjectId(therapistId),
-          "schedule.date": { $gte: firstDayOfMonth },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: 1 },
-          completed: {
-            $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] },
-          },
-        },
-      },
-    ]);
+    const computeTrend = (current, previous) => {
+      if (previous === 0) {
+        if (current === 0) return "0%";
+        return "+100%"; // or "New"
+      }
 
-    const mStats = monthlyStats[0] || { total: 0, completed: 0 };
+      const change = ((current - previous) / previous) * 100;
+      const rounded = Math.round(change);
+
+      return `${rounded > 0 ? "+" : ""}${rounded}%`;
+    };
+
+    const weeklyTrend = computeTrend(
+      statsData.weekEarnings,
+      statsData.previousWeekEarnings,
+    );
+
+    const mStats = monthlyStats[0] ?? { total: 0, completed: 0 };
+
+    // -------------------------
+    // 🧠 Derived Values
+    // -------------------------
     const fullName = `${profile.userId.firstName} ${profile.userId.lastName}`;
 
+    const monthlyCompletionRate =
+      mStats.total > 0
+        ? Math.round((mStats.completed / mStats.total) * 100)
+        : 100;
+
+    const formatPeso = (amount) => `₱${amount.toLocaleString()}`;
+
+    // -------------------------
+    // 📤 Response
+    // -------------------------
     res.status(200).json({
       success: true,
       data: {
         walletBalance: profile.userId.walletBalance,
         fullName,
         rating: profile.ratingAverage,
+
         today: {
           bookings: todaysBookings,
           earnings: statsData.todayEarnings,
         },
+
         performance: {
-          monthlyCompletionRate:
-            mStats.total > 0
-              ? Math.round((mStats.completed / mStats.total) * 100)
-              : 100,
+          monthlyCompletionRate,
         },
+
         isAcceptingBookings: profile.isAcceptingBookings,
+
         stats: [
           {
             label: "This Week",
-            amount: `₱${statsData.weekEarnings.toLocaleString()}`,
-            trend: "+12%", // You could calculate this by comparing to last week if needed
+            amount: formatPeso(statsData.weekEarnings),
+            trend: weeklyTrend,
           },
           {
             label: "Pending Payout",
-            amount: `₱${statsData.pendingPayout.toLocaleString()}`,
+            amount: formatPeso(statsData.pendingPayout),
             trend: "Processing",
           },
           {
             label: "Total Earned",
-            amount: `₱${statsData.lifetimeEarnings.toLocaleString()}`,
+            amount: formatPeso(statsData.lifetimeEarnings),
             trend: "Lifetime",
           },
         ],
