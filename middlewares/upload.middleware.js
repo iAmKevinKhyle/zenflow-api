@@ -62,7 +62,6 @@ export const deleteUploadedFileAsync = async (filePath) => {
     }
 
     await fs.promises.unlink(normalizedPath);
-    console.log(`File deleted: ${normalizedPath}`);
   } catch (error) {
     if (error.code === 'ENOENT') {
       console.warn('File already deleted or not found');

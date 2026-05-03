@@ -63,7 +63,6 @@ export const getAvatar = async (req, res, next) => {
     const folder = FOLDER_LOC.profile;
     
     const filePath = path.join(__dirname, '..', folder, filename);
-    console.log(filePath);
     
     if (!fs.existsSync(filePath)) return res.status(404).json({ message: "File not found" });
 

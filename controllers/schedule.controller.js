@@ -42,8 +42,6 @@ export const addPersonalBlock = async (req, res, next) => {
 export const getMySchedule = async (req, res, next) => {
   try {
     const { start, end } = req.query;
-
-    console.log(req.user);
     
     const query = { therapistId: req.user._id };
     if (start || end) {
@@ -53,7 +51,7 @@ export const getMySchedule = async (req, res, next) => {
     }
 
     const schedule = await ScheduleBlock.find(query)
-      .populate('bookingId') // Show details if it's a booking
+      .populate('bookingId')
       .sort({ date: 1, startTime: 1 });
 
     res.status(200).json({ success: true, count: schedule.length, data: schedule });

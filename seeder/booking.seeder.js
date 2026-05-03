@@ -39,8 +39,6 @@ export const createDummyBooking = async () => {
       type: 'booking',
       bookingId: booking._id
     });
-
-    console.log('Dummy booking and schedule block created successfully!');
     process.exit();
   } catch (err) {
     console.error(err);
