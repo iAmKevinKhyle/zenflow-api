@@ -28,15 +28,14 @@ export const getProfile = async (req, res, next) => {
 // @route   PATCH /api/customer/profile
 export const updateProfile = async (req, res, next) => {
   try {
-    const { firstName, lastName, phoneNumber } = req.body;
+    const { firstName, lastName, phoneNumber, email } = req.body;
     
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { firstName, lastName, phoneNumber },
-      { returnDocument: 'after', runValidators: true }
-    );
+      { firstName, lastName, phoneNumber, email }
+    ).select("-password");
 
-    res.status(200).json({ success: true, data: user });
+    res.status(200).json({ success: true, message: "Profile has been updated successfully!" });
   } catch (error) {
     next(error);
   }

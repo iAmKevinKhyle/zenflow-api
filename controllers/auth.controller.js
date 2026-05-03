@@ -59,7 +59,7 @@ export const createUser = async (req, res, next) => {
   session.startTransaction();
 
   try {
-    const { email, password, role, firstName, lastName, ...profileData } =
+    const { email, password, role, firstName, lastName, phoneNumber, ...profileData } =
       req.body;
 
     // 1. Check if user already exists
@@ -83,6 +83,7 @@ export const createUser = async (req, res, next) => {
           role,
           firstName,
           lastName,
+          phoneNumber,
           status: role === "therapist" ? "pending_verification" : "active",
           walletBalance: 0, // Initialize wallet
         },

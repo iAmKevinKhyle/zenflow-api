@@ -12,10 +12,17 @@ const therapistSchema = new mongoose.Schema(
       trim: true,
       maxLength: 500,
     },
-    specialties: {
-      type: [String],
-      default: [],
-    },
+    specialties: [
+      {
+        name: {
+          type: String
+        },
+        price: {
+          type: Number,
+          default: 0
+        }
+      }
+    ],
     experience: {
       type: Number,
       required: true,

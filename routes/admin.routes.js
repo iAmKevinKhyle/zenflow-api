@@ -28,5 +28,6 @@ adminRouter.get("/stats", getDashboardAnalytics);
 adminRouter.patch("/settings/maintenance", toggleMaintenance);
 adminRouter.get("/reports/revenue", getRevenueReport);
 adminRouter.get("/documents/:therapistId", viewDocument);
+// todo: process withdrawal request
 
 export default adminRouter;
