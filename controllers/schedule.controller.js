@@ -42,19 +42,49 @@ export const addPersonalBlock = async (req, res, next) => {
 export const getMySchedule = async (req, res, next) => {
   try {
     const { start, end } = req.query;
-    
+
     const query = { therapistId: req.user._id };
+
     if (start || end) {
       query.date = {};
-      if (start) query.date.$gte = new Date(start);
-      if (end) query.date.$lte = new Date(end);
+
+      // Normalize dates
+      const startDate = start ? new Date(start) : null;
+      const endDate = end ? new Date(end) : null;
+
+      // 🧠 Case: same day → expand to full 24 hours
+      if (start && end && start === end) {
+        const dayStart = new Date(startDate);
+        dayStart.setHours(0, 0, 0, 0);
+
+        const dayEnd = new Date(startDate);
+        dayEnd.setHours(23, 59, 59, 999);
+
+        query.date.$gte = dayStart;
+        query.date.$lte = dayEnd;
+      } else {
+        // Normal range handling
+        if (startDate) {
+          startDate.setHours(0, 0, 0, 0);
+          query.date.$gte = startDate;
+        }
+
+        if (endDate) {
+          endDate.setHours(23, 59, 59, 999);
+          query.date.$lte = endDate;
+        }
+      }
     }
 
     const schedule = await ScheduleBlock.find(query)
-      .populate('bookingId')
+      .populate("bookingId")
       .sort({ date: 1, startTime: 1 });
 
-    res.status(200).json({ success: true, count: schedule.length, data: schedule });
+    res.status(200).json({
+      success: true,
+      count: schedule.length,
+      data: schedule,
+    });
   } catch (error) {
     next(error);
   }
