@@ -30,7 +30,7 @@ therapistRouter.get("/transactions/export", exportTransactionsCSV);
 therapistRouter.post("/withdraw", requestWithdrawal);
 therapistRouter.get("/bookings/upcoming", getUpcomingBookings);
 therapistRouter.patch("/bookings/:id/confirm", confirmBooking);
-therapistRouter.patch("/bookings/:id/confirm", cancelBooking);
+therapistRouter.patch("/bookings/:id/cancel", cancelBooking);
 therapistRouter.get("/stats", getTherapistStats);
 therapistRouter.post("/upload-license", docUpload.single('license'), uploadLicense);
 therapistRouter.post("/upload-id", docUpload.single('id'), uploadGovernmentId);

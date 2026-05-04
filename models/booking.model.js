@@ -13,7 +13,7 @@ const bookingSchema = new mongoose.Schema({
   },
   service: {
     name: { type: String, required: true },
-    duration: { type: Number, required: true }, // in minutes
+    duration: { type: Number }, // in minutes
     price: { type: Number, required: true }
   },
   schedule: {

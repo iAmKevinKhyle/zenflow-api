@@ -2,7 +2,7 @@ import TherapistProfile from "../models/therapist-profile.model.js";
 
 const catalogResults = () => async (req, res, next) => {
   let finalQuery = { isVerified: true, isAcceptingBookings: true }; // Only show verified therapists in catalog
-
+  
   // 1. SEARCH: Name or Email (Filters against the populated User model)
   // Note: For deep search on populated fields, we often need an aggregate 
   // or we filter the 'userId' field using a sub-query.

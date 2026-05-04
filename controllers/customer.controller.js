@@ -5,7 +5,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import Booking from "../models/booking.model.js";
 import ScheduleBlock from "../models/schedule-block.model.js";
-import TherapistProfile from "../models/therapist-profile.model.js"; 
+import TherapistProfile from "../models/therapist-profile.model.js";
 import mongoose from "mongoose";
 import Transaction from "../models/transaction.model.js";
 import Review from "../models/review.model.js";
@@ -17,7 +17,7 @@ const __dirname = path.dirname(__filename);
 // @route   GET /api/customer/profile
 export const getProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
+    const user = await User.findById(req.user._id).select("-password");
     res.status(200).json({ success: true, data: user });
   } catch (error) {
     next(error);
@@ -29,13 +29,20 @@ export const getProfile = async (req, res, next) => {
 export const updateProfile = async (req, res, next) => {
   try {
     const { firstName, lastName, phoneNumber, email } = req.body;
-    
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { firstName, lastName, phoneNumber, email }
-    ).select("-password");
 
-    res.status(200).json({ success: true, message: "Profile has been updated successfully!" });
+    const user = await User.findByIdAndUpdate(req.user._id, {
+      firstName,
+      lastName,
+      phoneNumber,
+      email,
+    }).select("-password");
+
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Profile has been updated successfully!",
+      });
   } catch (error) {
     next(error);
   }
@@ -48,7 +55,7 @@ export const addAddress = async (req, res, next) => {
     const { label, address, coordinates } = req.body;
 
     const user = await User.findById(req.user._id);
-    
+
     // If it's the first address, make it default
     const isDefault = user.addresses.length === 0;
 
@@ -66,10 +73,18 @@ export const addAddress = async (req, res, next) => {
 export const removeAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
-    user.addresses = user.addresses.filter(addr => addr._id.toString() !== req.params.addressId);
+    user.addresses = user.addresses.filter(
+      (addr) => addr._id.toString() !== req.params.addressId,
+    );
     await user.save();
-    
-    res.status(200).json({ success: true, message: "Address removed", data: user.addresses });
+
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Address removed",
+        data: user.addresses,
+      });
   } catch (error) {
     next(error);
   }
@@ -80,15 +95,17 @@ export const removeAddress = async (req, res, next) => {
 export const setDefaultAddress = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
-    
+
     // Check if the address exists in their list
     const addressExists = user.addresses.id(req.params.addressId);
     if (!addressExists) {
-      return res.status(404).json({ success: false, message: "Address not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Address not found" });
     }
 
     // Loop through and update logic
-    user.addresses.forEach(addr => {
+    user.addresses.forEach((addr) => {
       if (addr._id.toString() === req.params.addressId) {
         addr.isDefault = true;
       } else {
@@ -98,10 +115,10 @@ export const setDefaultAddress = async (req, res, next) => {
 
     await user.save();
 
-    res.status(200).json({ 
-      success: true, 
-      message: "Default address updated", 
-      data: user.addresses 
+    res.status(200).json({
+      success: true,
+      message: "Default address updated",
+      data: user.addresses,
     });
   } catch (error) {
     next(error);
@@ -116,13 +133,23 @@ export const requestTopUp = async (req, res, next) => {
 
     // 1. Check if a file was uploaded
     if (!req.file) {
-      return res.status(400).json({ success: false, message: "Please upload a proof of payment image." });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Please upload a proof of payment image.",
+        });
     }
 
     // 2. Prevent duplicate reference numbers
     const existingRequest = await TopUpRequest.findOne({ referenceNumber });
     if (existingRequest) {
-      return res.status(400).json({ success: false, message: "This reference number has already been submitted." });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "This reference number has already been submitted.",
+        });
     }
 
     // 3. Create the request
@@ -131,13 +158,13 @@ export const requestTopUp = async (req, res, next) => {
       amount,
       referenceNumber,
       proofImageUrl: req.file.path, // Path provided by multer
-      status: 'pending'
+      status: "pending",
     });
 
     res.status(201).json({
       success: true,
       message: "Top-up request submitted. Please wait for admin approval.",
-      data: topUp
+      data: topUp,
     });
   } catch (error) {
     next(error);
@@ -148,13 +175,14 @@ export const requestTopUp = async (req, res, next) => {
 // @route   GET /api/customer/topup
 export const getMyTopUpRequests = async (req, res, next) => {
   try {
-    const requests = await TopUpRequest.find({ customerId: req.user._id })
-      .sort('-createdAt');
+    const requests = await TopUpRequest.find({ customerId: req.user._id }).sort(
+      "-createdAt",
+    );
 
     res.status(200).json({
       success: true,
       count: requests.length,
-      data: requests
+      data: requests,
     });
   } catch (error) {
     next(error);
@@ -165,19 +193,23 @@ export const getMyTopUpRequests = async (req, res, next) => {
 // @route   GET /api/customer/topup/file/:requestId
 export const getTopUpFile = async (req, res, next) => {
   try {
-    const request = await TopUpRequest.findOne({ 
-      _id: req.params.requestId, 
-      customerId: req.user._id // Security: Ensure it's theirs
+    const request = await TopUpRequest.findOne({
+      _id: req.params.requestId,
+      customerId: req.user._id, // Security: Ensure it's theirs
     });
 
     if (!request || !request.proofImageUrl) {
-      return res.status(404).json({ success: false, message: "File not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "File not found" });
     }
 
-    const filePath = path.join(__dirname, '..', request.proofImageUrl);
+    const filePath = path.join(__dirname, "..", request.proofImageUrl);
 
     if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ success: false, message: "File does not exist on server" });
+      return res
+        .status(404)
+        .json({ success: false, message: "File does not exist on server" });
     }
 
     res.sendFile(filePath);
@@ -191,19 +223,67 @@ export const getTopUpFile = async (req, res, next) => {
 export const getMyBookings = async (req, res, next) => {
   try {
     const bookings = await Booking.find({ customerId: req.user._id })
-      .populate('therapistId', 'firstName lastName')
-      .sort('-createdAt');
+      .populate("therapistId", "firstName lastName")
+      .sort("-createdAt");
 
     // Calculate active counts (pending or confirmed)
-    const activeCount = bookings.filter(b => 
-      ['pending', 'confirmed'].includes(b.status)
+    const activeCount = bookings.filter((b) =>
+      ["pending", "confirmed"].includes(b.status),
     ).length;
 
     res.status(200).json({
       success: true,
       activeCount, // Helpful for showing a badge in the UI
       count: bookings.length,
-      data: bookings
+      data: bookings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get all my bookings (History)
+// @route   GET /api/customer/bookings/history
+export const getBookingHistory = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const page = parseInt(req.query.page) || 1;
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
+    const history = await Booking.find({
+      customerId: userId,
+      status: { $in: ["completed", "cancelled", "rejected"] },
+    })
+      .sort({ "schedule.date": -1 }) // Most recent first
+      .populate("therapistId", "firstName lastName profileUrl")
+      .skip(skip)
+      .limit(limit);
+
+      console.log(history);
+      
+
+    const total = await Booking.countDocuments({
+      customerId: userId,
+      status: { $in: ["completed", "cancelled", "rejected"] },
+    });
+
+    // We also want to check which bookings already have reviews
+    const bookingIds = history.map((b) => b._id);
+    const existingReviews = await Review.find({
+      bookingId: { $in: bookingIds },
+    });
+    const reviewedBookingIds = existingReviews.map((r) =>
+      r.bookingId.toString(),
+    );
+
+    res.status(200).json({
+      success: true,
+      data: history.map((booking) => ({
+        ...booking._doc,
+        isReviewed: reviewedBookingIds.includes(booking._id.toString()),
+      })),
+      pagination: { total, pages: Math.ceil(total / limit) },
     });
   } catch (error) {
     next(error);
@@ -216,11 +296,13 @@ export const getBookingDetails = async (req, res, next) => {
   try {
     const booking = await Booking.findOne({
       _id: req.params.id,
-      customerId: req.user._id
-    }).populate('therapistId', 'firstName lastName phoneNumber');
+      customerId: req.user._id,
+    }).populate("therapistId", "firstName lastName phoneNumber");
 
     if (!booking) {
-      return res.status(404).json({ success: false, message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Booking not found" });
     }
 
     // Add the Google Maps link for the customer's reference
@@ -245,22 +327,23 @@ export const getBookingCounts = async (req, res, next) => {
       {
         $group: {
           _id: "$status",
-          count: { $sum: 1 }
-        }
-      }
+          count: { $sum: 1 },
+        },
+      },
     ]);
 
     // Format the aggregation into a readable object
     const stats = {
       upcoming: 0,
       completed: 0,
-      cancelled: 0
+      cancelled: 0,
     };
 
-    counts.forEach(item => {
-      if (['pending', 'confirmed'].includes(item._id)) stats.upcoming += item.count;
-      if (item._id === 'completed') stats.completed = item.count;
-      if (item._id === 'cancelled') stats.cancelled = item.count;
+    counts.forEach((item) => {
+      if (["pending", "confirmed"].includes(item._id))
+        stats.upcoming += item.count;
+      if (item._id === "completed") stats.completed = item.count;
+      if (item._id === "cancelled") stats.cancelled = item.count;
     });
 
     res.status(200).json({ success: true, data: stats });
@@ -276,77 +359,97 @@ export const createBooking = async (req, res, next) => {
   session.startTransaction();
 
   try {
-    const { therapistId, service, schedule, location } = req.body;
-    // schedule: { date: "2026-05-15", startTime: "14:00" }
+    const { therapistId, service, schedule, location, totalAmount } = req.body;
 
-    // 1. Verify Therapist Exists & is Accepting Bookings
-    const therapist = await TherapistProfile.findOne({ userId: therapistId }).session(session);
-    if (!therapist || !therapist.isVerified) {
-      return res.status(400).json({ message: "Therapist is not available or verified." });
+    // --- FIX: TIMEZONE & DATE HANDLING ---
+    // We parse the date string (e.g., "2026-05-06") manually to avoid
+    // the Date constructor treating it as local time and shifting it.
+    const [year, month, day] = schedule.date.split("-").map(Number);
+    const bookingDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+
+    // 1. Verify Therapist
+    const therapist = await TherapistProfile.findOne({
+      userId: therapistId,
+    }).session(session);
+    if (!therapist || !therapist.isVerified || !therapist.isAcceptingBookings) {
+      throw new Error("Therapist is currently unavailable.");
     }
 
-    // 2. Check Customer Wallet Balance
+    // 2. Check Customer Wallet
     const customer = await User.findById(req.user._id).session(session);
-    if (customer.walletBalance < service.price) {
-      return res.status(400).json({ message: "Insufficient wallet balance. Please top up." });
+    if (customer.walletBalance < totalAmount) {
+      throw new Error("Insufficient wallet balance.");
     }
 
     // 3. Check for Schedule Conflicts
-    const bookingDate = new Date(schedule.date);
+    // We check using the UTC-normalized bookingDate
     const existingBlock = await ScheduleBlock.findOne({
       therapistId,
       date: bookingDate,
-      startTime: schedule.startTime
+      startTime: schedule.startTime,
     }).session(session);
 
     if (existingBlock) {
-      return res.status(400).json({ message: "This time slot is already taken." });
+      throw new Error("This time slot was just taken. Please choose another.");
     }
 
-    // 4. Create the Booking
-    const newBooking = await Booking.create([{
-      customerId: req.user._id,
-      therapistId,
-      service,
-      schedule,
-      location,
-      totalAmount: service.price,
-      paymentStatus: 'locked', // Funds are held by the system
-      status: 'pending'
-    }], { session });
+    // 4. Calculate End Time
+    const [hours, minutes] = schedule.startTime.split(":").map(Number);
+    const dateHelper = new Date();
+    dateHelper.setHours(hours, minutes + (service?.duration || 60), 0, 0);
+    const endTime = `${String(dateHelper.getHours()).padStart(2, "0")}:${String(dateHelper.getMinutes()).padStart(2, "0")}`;
 
-    // 5. Create the Schedule Block to "lock" the time
-    // Calculating endTime based on service duration
-    const [hours, minutes] = schedule.startTime.split(':').map(Number);
-    const endMoment = new Date(0,0,0, hours, minutes + service.duration);
-    const endTime = `${String(endMoment.getHours()).padStart(2, '0')}:${String(endMoment.getMinutes()).padStart(2, '0')}`;
+    // 5. Create the Booking
+    const [newBooking] = await Booking.create(
+      [
+        {
+          customerId: req.user._id,
+          therapistId,
+          service,
+          schedule: {
+            date: bookingDate, // Saved as UTC Midnight
+            startTime: schedule.startTime,
+          },
+          location,
+          totalAmount,
+          paymentStatus: "locked",
+          status: "pending",
+        },
+      ],
+      { session },
+    );
 
-    await ScheduleBlock.create([{
-      therapistId,
-      date: bookingDate,
-      startTime: schedule.startTime,
-      endTime,
-      type: 'booking',
-      bookingId: newBooking[0]._id
-    }], { session });
+    // 6. Create the Schedule Block
+    await ScheduleBlock.create(
+      [
+        {
+          therapistId,
+          date: bookingDate,
+          startTime: schedule.startTime,
+          endTime,
+          type: "booking",
+          bookingId: newBooking._id,
+        },
+      ],
+      { session },
+    );
 
-    // 6. Deduct funds from Customer Wallet
-    customer.walletBalance -= service.price;
+    // 7. Atomic Wallet Deduction
+    customer.walletBalance -= totalAmount;
     await customer.save({ session });
 
     await session.commitTransaction();
-    session.endSession();
 
     res.status(201).json({
       success: true,
-      message: "Booking successful! Therapist has been notified.",
-      data: newBooking[0]
+      message: "Booking confirmed and funds locked.",
+      data: newBooking,
     });
-
   } catch (error) {
     await session.abortTransaction();
+    res.status(400).json({ success: false, message: error.message });
+  } finally {
     session.endSession();
-    next(error);
   }
 };
 
@@ -359,28 +462,34 @@ export const cancelBooking = async (req, res, next) => {
   try {
     const booking = await Booking.findOne({
       _id: req.params.id,
-      customerId: req.user._id
+      customerId: req.user._id,
     }).session(session);
 
     if (!booking) {
-      return res.status(404).json({ success: false, message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Booking not found" });
     }
 
     // 1. Prevent cancellation of completed or already cancelled bookings
-    if (booking.status === 'completed') {
-      return res.status(400).json({ message: "Cannot cancel a completed booking." });
+    if (booking.status === "completed") {
+      return res
+        .status(400)
+        .json({ message: "Cannot cancel a completed booking." });
     }
-    if (booking.status === 'cancelled') {
+    if (booking.status === "cancelled") {
       return res.status(400).json({ message: "Booking is already cancelled." });
     }
 
     // 2. Update Booking Status
-    booking.status = 'cancelled';
-    booking.paymentStatus = 'refunded';
+    booking.status = "cancelled";
+    booking.paymentStatus = "refunded";
     await booking.save({ session });
 
     // 3. Remove the Schedule Block to free up the therapist's time
-    await ScheduleBlock.findOneAndDelete({ bookingId: booking._id }).session(session);
+    await ScheduleBlock.findOneAndDelete({ bookingId: booking._id }).session(
+      session,
+    );
 
     // 4. Refund the Customer Wallet
     const customer = await User.findById(req.user._id).session(session);
@@ -388,14 +497,19 @@ export const cancelBooking = async (req, res, next) => {
     await customer.save({ session });
 
     // 5. Create a Transaction record for the refund
-    await Transaction.create([{
-      userId: req.user._id,
-      type: 'refund',
-      amount: booking.totalAmount,
-      status: 'completed',
-      bookingId: booking._id,
-      externalRef: `REFUND-${booking._id.toString().slice(-6)}`
-    }], { session });
+    await Transaction.create(
+      [
+        {
+          userId: req.user._id,
+          type: "refund",
+          amount: booking.totalAmount,
+          status: "completed",
+          bookingId: booking._id,
+          externalRef: `REFUND-${booking._id.toString().slice(-6)}`,
+        },
+      ],
+      { session },
+    );
 
     await session.commitTransaction();
     session.endSession();
@@ -403,9 +517,8 @@ export const cancelBooking = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: "Booking cancelled. Funds have been returned to your wallet.",
-      newBalance: customer.walletBalance
+      newBalance: customer.walletBalance,
     });
-
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
@@ -423,20 +536,22 @@ export const completeBooking = async (req, res, next) => {
     const booking = await Booking.findOne({
       _id: req.params.id,
       customerId: req.user._id,
-      status: 'confirmed'
+      status: "confirmed",
     }).session(session);
 
     if (!booking) {
-      return res.status(404).json({ success: false, message: "Active booking not found." });
+      return res
+        .status(404)
+        .json({ success: false, message: "Active booking not found." });
     }
 
     // 1. Update Booking and Payment Status
-    booking.status = 'completed';
-    booking.paymentStatus = 'released'; 
+    booking.status = "completed";
+    booking.paymentStatus = "released";
     await booking.save({ session });
 
     // 2. Calculate Commission (e.g., 10%)
-    const commissionRate = 0.10; 
+    const commissionRate = 0.1;
     const commission = booking.totalAmount * commissionRate;
     const therapistEarnings = booking.totalAmount - commission;
 
@@ -446,22 +561,27 @@ export const completeBooking = async (req, res, next) => {
     await therapist.save({ session });
 
     // 4. Create Transaction record for the Therapist
-    await Transaction.create([{
-      userId: booking.therapistId,
-      type: 'payment',
-      amount: booking.totalAmount,
-      commission: commission,
-      status: 'completed',
-      bookingId: booking._id,
-      externalRef: `EARN-${booking._id.toString().slice(-6)}`
-    }], { session });
+    await Transaction.create(
+      [
+        {
+          userId: booking.therapistId,
+          type: "payment",
+          amount: booking.totalAmount,
+          commission: commission,
+          status: "completed",
+          bookingId: booking._id,
+          externalRef: `EARN-${booking._id.toString().slice(-6)}`,
+        },
+      ],
+      { session },
+    );
 
     await session.commitTransaction();
     session.endSession();
 
-    res.status(200).json({ 
-      success: true, 
-      message: "Service marked as completed. Payment released to therapist." 
+    res.status(200).json({
+      success: true,
+      message: "Service marked as completed. Payment released to therapist.",
     });
   } catch (error) {
     await session.abortTransaction();
@@ -483,25 +603,25 @@ export const upsertReview = async (req, res, next) => {
     const booking = await Booking.findOne({
       _id: bookingId,
       customerId: req.user._id,
-      status: 'completed'
+      status: "completed",
     }).session(session);
 
     if (!booking) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "You can only review completed bookings." 
+      return res.status(400).json({
+        success: false,
+        message: "You can only review completed bookings.",
       });
     }
 
     // 2. Upsert the review (Update if exists, Create if not)
     const review = await Review.findOneAndUpdate(
       { bookingId: bookingId, customerId: req.user._id },
-      { 
+      {
         therapistId: booking.therapistId,
         rating,
-        comment 
+        comment,
       },
-      { returnDocument: 'after', upsert: true, runValidators: true , session}
+      { returnDocument: "after", upsert: true, runValidators: true, session },
     );
 
     // 3. Recalculate Therapist Average Rating
@@ -509,21 +629,21 @@ export const upsertReview = async (req, res, next) => {
       { $match: { therapistId: booking.therapistId } },
       {
         $group: {
-          _id: '$therapistId',
-          avgRating: { $avg: '$rating' },
-          count: { $sum: 1 }
-        }
-      }
+          _id: "$therapistId",
+          avgRating: { $avg: "$rating" },
+          count: { $sum: 1 },
+        },
+      },
     ]).session(session);
 
     if (stats.length > 0) {
       await TherapistProfile.findOneAndUpdate(
         { userId: booking.therapistId },
-        { 
+        {
           ratingAverage: stats[0].avgRating.toFixed(1),
-          totalReviews: stats[0].count
+          totalReviews: stats[0].count,
         },
-        { session }
+        { session },
       );
     }
 
@@ -533,9 +653,8 @@ export const upsertReview = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: "Review submitted successfully.",
-      data: review
+      data: review,
     });
-
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
@@ -549,19 +668,176 @@ export const getReviewByBooking = async (req, res, next) => {
   try {
     const review = await Review.findOne({
       bookingId: req.params.bookingId,
-      customerId: req.user._id // Security: Ensure they own the review
+      customerId: req.user._id, // Security: Ensure they own the review
     });
 
     if (!review) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "No review found for this booking." 
+      return res.status(404).json({
+        success: false,
+        message: "No review found for this booking.",
       });
     }
 
     res.status(200).json({
       success: true,
-      data: review
+      data: review,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get therapist details and schedule
+// @route   GET /api/customer/therapist-details/:id
+export const getTherapistBookingDetails = async (req, res) => {
+  try {
+    const { id } = req.params; // therapist userId
+    const LEAD_TIME_HOURS = 2;
+    const START_HOUR = 9;
+    const END_HOUR = 20;
+
+    // 1. Fetch Therapist Profile & Services
+    const therapist = await TherapistProfile.findOne({ userId: id }).populate(
+      "userId",
+      "firstName lastName profileUrl",
+    );
+
+    if (!therapist) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Therapist not found" });
+    }
+
+    // 2. Fetch all blocks for the next 14 days
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const fourteenDaysLater = new Date(today);
+    fourteenDaysLater.setDate(today.getDate() + 14);
+
+    const blocks = await ScheduleBlock.find({
+      therapistId: id,
+      date: { $gte: today, $lte: fourteenDaysLater },
+    });
+
+    // 3. Generate the Bookable Matrix
+    const scheduleMatrix = [];
+    const now = new Date();
+
+    for (let i = 0; i < 14; i++) {
+      const currentDate = new Date(today);
+      currentDate.setDate(today.getDate() + i);
+      const dateString = currentDate.toISOString().split("T")[0];
+
+      const daySlots = [];
+      for (let hour = START_HOUR; hour <= END_HOUR; hour++) {
+        const timeString = `${String(hour).padStart(2, "0")}:00`;
+
+        // Construct a full Date object for this specific slot to check Lead Time
+        const slotDateTime = new Date(currentDate);
+        slotDateTime.setHours(hour, 0, 0, 0);
+
+        // Check 1: Is it in the past or within Lead Time?
+        const leadTimeLimit = new Date(
+          now.getTime() + LEAD_TIME_HOURS * 60 * 60 * 1000,
+        );
+        const isTooSoon = slotDateTime < leadTimeLimit;
+
+        // Check 2: Is it blocked in DB?
+        const isBlocked = blocks.some(
+          (block) =>
+            block.date.toISOString().split("T")[0] === dateString &&
+            block.startTime === timeString,
+        );
+
+        daySlots.push({
+          time: timeString,
+          isAvailable: !isTooSoon && !isBlocked,
+          reason: isTooSoon ? "Lead Time" : isBlocked ? "Occupied" : null,
+        });
+      }
+
+      scheduleMatrix.push({
+        date: dateString,
+        displayDate: currentDate.toLocaleDateString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }),
+        slots: daySlots,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      therapist,
+      scheduleMatrix,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get customer transactions
+// @route   GET /api/customer/transactions
+export const getMyTransactions = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const transactions = await Transaction.find({ userId: req.user._id })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate("bookingId", "service.name"); // Optional: show service name in ledger
+
+    const total = await Transaction.countDocuments({ userId: req.user._id });
+
+    res.status(200).json({
+      success: true,
+      data: transactions,
+      pagination: {
+        total,
+        page,
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get customer overview
+// @route   GET /api/customer/overview
+export const getCustomerDashboardOverview = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+
+    // 1. Get User Profile (Wallet & Meta)
+    const user = await User.findById(userId).select(
+      "firstName walletBalance profileUrl",
+    );
+
+    // 2. Get Upcoming Bookings (Pending or Confirmed)
+    const upcomingBookings = await Booking.find({
+      customerId: userId,
+      status: { $in: ["pending", "confirmed"] },
+    })
+      .sort({ "schedule.date": 1 })
+      .populate("therapistId", "firstName profileUrl"); // To show who they booked
+
+    // 3. Get Recent Transactions (Just the top 5 for the mini-ledger)
+    const recentTransactions = await Transaction.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        user,
+        upcomingBookings,
+        recentTransactions,
+      },
     });
   } catch (error) {
     next(error);

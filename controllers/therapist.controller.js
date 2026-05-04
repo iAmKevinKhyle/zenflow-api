@@ -554,6 +554,7 @@ export const cancelBooking = async (req, res, next) => {
         .status(400)
         .json({ message: "Cannot cancel a completed booking." });
     }
+    
     if (booking.status === "cancelled") {
       return res.status(400).json({ message: "Booking is already cancelled." });
     }

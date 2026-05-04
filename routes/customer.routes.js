@@ -7,10 +7,14 @@ import {
   createBooking,
   getBookingCounts,
   getBookingDetails,
+  getBookingHistory,
+  getCustomerDashboardOverview,
   getMyBookings,
   getMyTopUpRequests,
+  getMyTransactions,
   getProfile,
   getReviewByBooking,
+  getTherapistBookingDetails,
   getTopUpFile,
   removeAddress,
   requestTopUp,
@@ -39,6 +43,7 @@ customerRouter.post("/topup", proofUploader.single("proofImage"), requestTopUp);
 customerRouter.get('/topup', getMyTopUpRequests);
 customerRouter.get('/topup/file/:requestId', getTopUpFile);
 customerRouter.get('/bookings', getMyBookings);
+customerRouter.get('/bookings/history', getBookingHistory);
 customerRouter.get('/bookings/counts', getBookingCounts);
 customerRouter.get('/bookings/:id', getBookingDetails);
 customerRouter.post('/bookings', createBooking);
@@ -46,6 +51,9 @@ customerRouter.patch('/bookings/:id/cancel', cancelBooking);
 customerRouter.patch('/bookings/:id/complete', completeBooking);
 customerRouter.post('/reviews', upsertReview);
 customerRouter.get('/reviews/booking/:bookingId', getReviewByBooking);
+customerRouter.get('/therapist-details/:id', getTherapistBookingDetails);
 customerRouter.get('/therapists', advancedResults(User), (req, res) => {res.status(200).json(res.advancedResults)});
+customerRouter.get("/overview", getCustomerDashboardOverview);
+customerRouter.get("/transactions", getMyTransactions);
 
 export default customerRouter;
