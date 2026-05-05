@@ -67,13 +67,29 @@ export const updateMyProfile = async (req, res, next) => {
 
     // --- PART B: Update TherapistProfile Model ---
     const therapistUpdateData = {};
+
     if (bio !== undefined) therapistUpdateData.bio = bio;
     if (specialties) therapistUpdateData.specialties = specialties;
     if (experience) therapistUpdateData.experience = experience;
     if (availability) therapistUpdateData.availability = availability;
-    if (isAcceptingBookings !== undefined)
+    if (isAcceptingBookings !== undefined) {
       therapistUpdateData.isAcceptingBookings = isAcceptingBookings;
-    // todo: prevent is accepting booking from being active if not verified
+    }
+
+    // Only check when trying to enable bookings
+    if (isAcceptingBookings === true) {
+      const existingProfile = await TherapistProfile.findOne(
+        { userId: req.user._id },
+        "isVerified",
+        { session },
+      );
+
+      if (!existingProfile?.isVerified) {
+        throw new Error(
+          "Therapist must be verified before accepting bookings.",
+        );
+      }
+    }
 
     const profile = await TherapistProfile.findOneAndUpdate(
       { userId: req.user._id },
@@ -554,7 +570,7 @@ export const cancelBooking = async (req, res, next) => {
         .status(400)
         .json({ message: "Cannot cancel a completed booking." });
     }
-    
+
     if (booking.status === "cancelled") {
       return res.status(400).json({ message: "Booking is already cancelled." });
     }

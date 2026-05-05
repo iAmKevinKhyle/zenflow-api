@@ -1,5 +1,4 @@
 import { FOLDER_LOC } from "../config/upload.js";
-import Settings from "../models/setting.model.js";
 import Therapist from "../models/therapist-profile.model.js";
 import path from 'path';
 import fs from 'fs';
@@ -7,21 +6,6 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// @desc    is maintenance
-// @route   GET /api/maintenance
-export const isMaintenance = async (req, res, next) => {
-  try {
-    const settings = await Settings.findOne();
-
-    res.status(200).json({
-      success: true,
-      isMaintenance: settings.maintenanceMode,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
 
 /**
  * @desc    Get top 6 rated therapists with user details

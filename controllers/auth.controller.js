@@ -24,6 +24,15 @@ export const loginUser = async (req, res, next) => {
         .json({ success: false, message: "Invalid credentials" });
     }
 
+    if (!["active", "pending_verification", "rejected"].includes(user.status)) {
+      return res
+        .status(403)
+        .json({
+          success: false,
+          message: `Access denied, your account status is ${user.status}`,
+        });
+    }
+
     // 3. Check if password matches
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
@@ -33,9 +42,13 @@ export const loginUser = async (req, res, next) => {
     }
 
     // 4. Create Token
-    const token = jwt.sign({ userId: user._id, role: user.role, email }, JWT_SECRET, {
-      expiresIn: JWT_EXPIRES_IN,
-    });
+    const token = jwt.sign(
+      { userId: user._id, role: user.role, email },
+      JWT_SECRET,
+      {
+        expiresIn: JWT_EXPIRES_IN,
+      },
+    );
 
     // 5. Respond with user data (excluding password)
     res.status(200).json({
@@ -59,8 +72,15 @@ export const createUser = async (req, res, next) => {
   session.startTransaction();
 
   try {
-    const { email, password, role, firstName, lastName, phoneNumber, ...profileData } =
-      req.body;
+    const {
+      email,
+      password,
+      role,
+      firstName,
+      lastName,
+      phoneNumber,
+      ...profileData
+    } = req.body;
 
     // 1. Check if user already exists
     const userExists = await User.findOne({ email });

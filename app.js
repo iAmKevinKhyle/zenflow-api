@@ -17,6 +17,7 @@ import scheduleRouter from "./routes/schedule.routes.js";
 import customerRouter from "./routes/customer.routes.js";
 import fileRouter from "./routes/file.routes.js";
 import publicRouter from "./routes/public.routes.js";
+import maintenanceRouter from "./routes/maintenance.routes.js";
 
 const app = express();
 
@@ -26,19 +27,20 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
-app.use("/api/v1/public", publicRouter);
+app.use("/api/v1/", maintenanceRouter);
+app.use("/api/v1/files", fileRouter);
 
 // Global Maintenance Check
 app.use(checkMaintenance);
 
 // Routes
+app.use("/api/v1/public", publicRouter);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/users", userRouter);
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
-app.use("/api/v1/files", fileRouter);
 
 // Seeder
 app.use("/api/v1/seed/booking", createDummyBooking);
