@@ -8,6 +8,8 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import { sendApplicationStatusEmail } from "../utils/send-email.js";
 import { createApplicationStatusEmail } from "../utils/email-templates.js";
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -94,6 +96,14 @@ export const processTopUp = async (req, res, next) => {
 
       topUp.status = "approved";
     } else {
+      await Transaction.create({
+        userId: topUp.customerId,
+        type: "topup",
+        amount: topUp.amount,
+        status: "rejected",
+        externalRef: topUp.referenceNumber,
+      });
+
       topUp.status = "rejected";
     }
 
@@ -378,7 +388,6 @@ export const getDashboardAnalytics = async (req, res, next) => {
         },
       },
     });
-
   } catch (error) {
     next(error);
   }
@@ -442,6 +451,184 @@ export const getTopUpRequest = async (req, res, next) => {
       data: requests,
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+// 1. Get all Payout Requests (Admin)
+export const getAllPayoutRequests = async (req, res) => {
+  try {
+    const { page = 1, limit = 10, status } = req.query;
+    const query = { type: "payout" };
+
+    if (status) query.status = status;
+
+    const payouts = await Transaction.find(query)
+      .populate("userId", "firstName lastName email profileUrl")
+      .sort({ createdAt: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    const total = await Transaction.countDocuments(query);
+
+    res.status(200).json({
+      success: true,
+      data: payouts,
+      pagination: {
+        total,
+        page: parseInt(page),
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 2. Get Single Payout Details
+export const getPayoutById = async (req, res) => {
+  try {
+    const payout = await Transaction.findById(req.params.id).populate(
+      "userId",
+      "firstName lastName email walletBalance",
+    );
+
+    if (!payout || payout.type !== "payout") {
+      return res
+        .status(404)
+        .json({ success: false, message: "Payout request not found" });
+    }
+
+    res.status(200).json({ success: true, data: payout });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// 3. Process Payout (Approve/Reject)
+export const processPayoutRequest = async (req, res) => {
+  const { status, externalRef } = req.body; // status: 'completed' or 'rejected'
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const payout = await Transaction.findById(req.params.id).session(session);
+
+    if (!payout || payout.status !== "pending") {
+      throw new Error("Invalid payout request or already processed.");
+    }
+
+    if (status === "completed") {
+      // ADMIN APPROVED: Money was already deducted from wallet when requested.
+      // We just update the status and save the bank reference number.
+      if (!externalRef)
+        throw new Error("Reference number is required for approval.");
+
+      payout.status = "completed";
+      payout.externalRef = `PAID: ${externalRef}`;
+    } else if (status === "rejected") {
+      // ADMIN REJECTED: We must give the money back to the therapist's wallet.
+      const therapist = await User.findById(payout.userId).session(session);
+      therapist.walletBalance += payout.amount;
+
+      await therapist.save({ session });
+      payout.status = "rejected";
+    }
+
+    await payout.save({ session });
+    await session.commitTransaction();
+
+    res.status(200).json({
+      success: true,
+      message: `Payout successfully ${status === "completed" ? "approved" : "rejected"}.`,
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    res.status(400).json({ success: false, message: error.message });
+  } finally {
+    session.endSession();
+  }
+};
+
+export const addNewUser = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const {
+      email,
+      password,
+      role,
+      firstName,
+      lastName,
+      phoneNumber,
+      ...profileData
+    } = req.body;
+
+    // 1. Check if user already exists
+    const userExists = await User.findOne({ email });
+    if (userExists) {
+      return res
+        .status(400)
+        .json({ success: false, message: "User already exists" });
+    }
+
+    // 2. Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // 3. Create the User (Part of the transaction)
+    const user = await User.create(
+      [
+        {
+          email,
+          password: hashedPassword,
+          role,
+          firstName,
+          lastName,
+          phoneNumber,
+          status: role === "therapist" ? "pending_verification" : "active",
+          walletBalance: 0,
+        },
+      ],
+      { session },
+    );
+
+    const newUser = user[0];
+
+    // 4. Create associated profile based on role
+    if (role === "therapist") {
+      await TherapistProfile.create(
+        [
+          {
+            userId: newUser._id,
+            experience: profileData.experience || 0,
+            specialties: profileData.specialties || [],
+            bio: profileData.bio || "",
+          },
+        ],
+        { session },
+      );
+    }
+
+    // 5. Commit the transaction
+    await session.commitTransaction();
+    session.endSession();
+
+    res.status(201).json({
+      success: true,
+      data: {
+        _id: newUser._id,
+        email: newUser.email,
+        role: newUser.role,
+        status: newUser.status,
+      },
+      message: "New user has been added successfully",
+    });
+  } catch (error) {
+    // 6. Abort transaction on error
+    await session.abortTransaction();
+    session.endSession();
     next(error);
   }
 };

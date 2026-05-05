@@ -21,7 +21,7 @@ const transactionSchema = new mongoose.Schema(
     externalRef: { type: String },
     status: {
       type: String,
-      enum: ["pending", "completed", "failed"],
+      enum: ["pending", "completed", "failed", "rejected"],
       default: "pending",
     },
   },

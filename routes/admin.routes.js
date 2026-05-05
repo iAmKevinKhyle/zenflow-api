@@ -2,10 +2,14 @@ import { Router } from "express";
 import protect, { restrictTo } from "../middlewares/auth.middleware.js";
 import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
 import {
+  addNewUser,
+  getAllPayoutRequests,
   getAllTopUpRequests,
   getDashboardAnalytics,
+  getPayoutById,
   getRevenueReport,
   getTopUpRequest,
+  processPayoutRequest,
   processTopUp,
   toggleMaintenance,
   verifyTherapist,
@@ -13,6 +17,8 @@ import {
 } from "../controllers/admin.controller.js";
 import TopUpRequest from "../models/top-up.model.js";
 import advancedResults from "../middlewares/advanced-results.middleware.js";
+import Transaction from "../models/transaction.model.js";
+import { validateUser } from "../middlewares/validator.middleware.js";
 
 const adminRouter = Router();
 
@@ -28,6 +34,12 @@ adminRouter.get("/stats", getDashboardAnalytics);
 adminRouter.patch("/settings/maintenance", toggleMaintenance);
 adminRouter.get("/reports/revenue", getRevenueReport);
 adminRouter.get("/documents/:therapistId", viewDocument);
-// todo: process withdrawal request
+
+// adminRouter.get("/payout", advancedResults(Transaction, "customerId", "firstName lastName"), (req, res) => {res.status(200).json(res.advancedResults)});
+adminRouter.get("/payout", getAllPayoutRequests);
+adminRouter.get("/payout/:id", getPayoutById);
+adminRouter.patch("/payout/:id", processPayoutRequest);
+
+adminRouter.post("/create-user", validateUser, addNewUser);
 
 export default adminRouter;
