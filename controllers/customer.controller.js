@@ -37,12 +37,10 @@ export const updateProfile = async (req, res, next) => {
       email,
     }).select("-password");
 
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Profile has been updated successfully!",
-      });
+    res.status(200).json({
+      success: true,
+      message: "Profile has been updated successfully!",
+    });
   } catch (error) {
     next(error);
   }
@@ -78,13 +76,11 @@ export const removeAddress = async (req, res, next) => {
     );
     await user.save();
 
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Address removed",
-        data: user.addresses,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Address removed",
+      data: user.addresses,
+    });
   } catch (error) {
     next(error);
   }
@@ -133,23 +129,19 @@ export const requestTopUp = async (req, res, next) => {
 
     // 1. Check if a file was uploaded
     if (!req.file) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Please upload a proof of payment image.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Please upload a proof of payment image.",
+      });
     }
 
     // 2. Prevent duplicate reference numbers
     const existingRequest = await TopUpRequest.findOne({ referenceNumber });
     if (existingRequest) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "This reference number has already been submitted.",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "This reference number has already been submitted.",
+      });
     }
 
     // 3. Create the request
@@ -251,39 +243,54 @@ export const getBookingHistory = async (req, res, next) => {
     const limit = 10;
     const skip = (page - 1) * limit;
 
+    // 1. Fetch Bookings
     const history = await Booking.find({
       customerId: userId,
       status: { $in: ["completed", "cancelled", "rejected"] },
     })
-      .sort({ "schedule.date": -1 }) // Most recent first
+      .sort({ "schedule.date": -1 })
       .populate("therapistId", "firstName lastName profileUrl")
       .skip(skip)
       .limit(limit);
-
-      console.log(history);
-      
 
     const total = await Booking.countDocuments({
       customerId: userId,
       status: { $in: ["completed", "cancelled", "rejected"] },
     });
 
-    // We also want to check which bookings already have reviews
     const bookingIds = history.map((b) => b._id);
-    const existingReviews = await Review.find({
+
+    // 2. Fetch associated Reviews
+    const reviews = await Review.find({
       bookingId: { $in: bookingIds },
     });
-    const reviewedBookingIds = existingReviews.map((r) =>
-      r.bookingId.toString(),
-    );
+
+    // 3. Create a map for O(1) lookup
+    // Key: bookingId (string), Value: the review object
+    const reviewsMap = reviews.reduce((acc, review) => {
+      acc[review.bookingId.toString()] = review;
+      return acc;
+    }, {});
+
+    // 4. Merge data
+    const formattedHistory = history.map((booking) => {
+      const review = reviewsMap[booking._id.toString()] || null;
+
+      return {
+        ...booking._doc,
+        isReviewed: !!review,
+        review: review, // Returns null if no review exists, otherwise the full object
+      };
+    });
 
     res.status(200).json({
       success: true,
-      data: history.map((booking) => ({
-        ...booking._doc,
-        isReviewed: reviewedBookingIds.includes(booking._id.toString()),
-      })),
-      pagination: { total, pages: Math.ceil(total / limit) },
+      data: formattedHistory,
+      pagination: {
+        total,
+        page,
+        pages: Math.ceil(total / limit),
+      },
     });
   } catch (error) {
     next(error);
@@ -725,7 +732,7 @@ export const getTherapistBookingDetails = async (req, res) => {
 
     for (let i = 0; i < 14; i++) {
       const currentDate = new Date(today);
-      currentDate.setHours(12, 0, 0, 0)
+      currentDate.setHours(12, 0, 0, 0);
       currentDate.setDate(today.getDate() + i);
       const dateString = currentDate.toISOString().split("T")[0];
 
