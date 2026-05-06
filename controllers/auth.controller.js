@@ -7,7 +7,7 @@ import { JWT_EXPIRES_IN, JWT_SECRET } from "../config/env.js";
 
 export const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
 
     // 1. Check if email and password exist in request
     if (!email || !password) {
@@ -24,13 +24,17 @@ export const loginUser = async (req, res, next) => {
         .json({ success: false, message: "Invalid credentials" });
     }
 
-    if (!["active", "pending_verification", "rejected"].includes(user.status)) {
+    if (role !== user.role) {
       return res
-        .status(403)
-        .json({
-          success: false,
-          message: `Access denied, your account status is ${user.status}`,
-        });
+        .status(401)
+        .json({ success: false, message: "Invalid email or password" });
+    }
+
+    if (!["active", "pending_verification", "rejected"].includes(user.status)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied, your account status is ${user.status}`,
+      });
     }
 
     // 3. Check if password matches
@@ -158,15 +162,17 @@ export const changePassword = async (req, res) => {
     const user = await User.findById(userId).select("+password");
 
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
     }
 
     // 2. Verify current password
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ 
-        success: false, 
-        message: "The current password you entered is incorrect." 
+      return res.status(401).json({
+        success: false,
+        message: "The current password you entered is incorrect.",
       });
     }
 
@@ -175,7 +181,7 @@ export const changePassword = async (req, res) => {
     if (isSameAsOld) {
       return res.status(400).json({
         success: false,
-        message: "New password cannot be the same as the old password."
+        message: "New password cannot be the same as the old password.",
       });
     }
 
@@ -189,7 +195,7 @@ export const changePassword = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Password updated successfully."
+      message: "Password updated successfully.",
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
