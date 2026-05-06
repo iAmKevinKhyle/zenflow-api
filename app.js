@@ -27,6 +27,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
+// route pass maintenance check
 app.use("/api/v1/", maintenanceRouter);
 app.use("/api/v1/files", fileRouter);
 

@@ -634,7 +634,7 @@ export const addNewUser = async (req, res, next) => {
 };
 
 // @desc    Get All Users by ID
-// @route   GET /api/users/:id
+// @route   GET /api/admin/:id
 export const getUser = async (req, res, next) => {
   try {
     const user = await User.findById(req.params.id).select("-password");
@@ -662,7 +662,7 @@ export const getUser = async (req, res, next) => {
 };
 
 // @desc    Suspend user by ID
-// @route   GET /api/users/suspend/:id
+// @route   GET /api/admin/suspend/:id
 export const suspendUser = async (req, res, next) => {
   try {
     const userId = req.params.id;
@@ -684,7 +684,7 @@ export const suspendUser = async (req, res, next) => {
 };
 
 // @desc    Activate user by ID
-// @route   GET /api/users/suspend/:id
+// @route   GET /api/admin/suspend/:id
 export const activateUser = async (req, res, next) => {
   try {
     const userId = req.params.id;
@@ -702,6 +702,55 @@ export const activateUser = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+// @desc    change password
+// @route   PATCH /api/admin/change-password
+export const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const userId = req.user._id;
+
+  try {
+    // 1. Fetch user (ensure password field is included)
+    const user = await User.findById(userId).select("+password");
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    // 2. Verify current password
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ 
+        success: false, 
+        message: "The current password you entered is incorrect." 
+      });
+    }
+
+    // 3. Prevent using the same password
+    const isSameAsOld = await bcrypt.compare(newPassword, user.password);
+    if (isSameAsOld) {
+      return res.status(400).json({
+        success: false,
+        message: "New password cannot be the same as the old password."
+      });
+    }
+
+    // 4. MANUAL HASHING (Since you don't have a pre-save hook)
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // 5. Update and save
+    user.password = hashedPassword;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Password updated successfully."
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 

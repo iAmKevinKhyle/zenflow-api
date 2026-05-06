@@ -725,6 +725,7 @@ export const getTherapistBookingDetails = async (req, res) => {
 
     for (let i = 0; i < 14; i++) {
       const currentDate = new Date(today);
+      currentDate.setHours(12, 0, 0, 0)
       currentDate.setDate(today.getDate() + i);
       const dateString = currentDate.toISOString().split("T")[0];
 
@@ -758,7 +759,7 @@ export const getTherapistBookingDetails = async (req, res) => {
 
       scheduleMatrix.push({
         date: dateString,
-        displayDate: currentDate.toLocaleDateString("en-US", {
+        displayDate: currentDate.toLocaleDateString("en-PH", {
           weekday: "short",
           month: "short",
           day: "numeric",

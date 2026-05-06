@@ -4,6 +4,7 @@ import { rateLimiter } from "../middlewares/rateLimiter.middleware.js";
 import {
   activateUser,
   addNewUser,
+  changePassword,
   getAllPayoutRequests,
   getAllTopUpRequests,
   getDashboardAnalytics,
@@ -49,5 +50,6 @@ adminRouter.post("/create-user", validateUser, addNewUser);
 adminRouter.get("/users/:id", getUser);
 adminRouter.patch("/users/suspend/:id", suspendUser);
 adminRouter.patch("/users/activate/:id", activateUser);
+adminRouter.patch("/change-password", changePassword);
 
 export default adminRouter;
