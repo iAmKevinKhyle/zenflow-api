@@ -12,14 +12,14 @@ export const addPersonalBlock = async (req, res, next) => {
       date: new Date(date),
       $or: [
         { startTime: { $lt: endTime, $gte: startTime } },
-        { endTime: { $gt: startTime, $lte: endTime } }
-      ]
+        { endTime: { $gt: startTime, $lte: endTime } },
+      ],
     });
 
     if (overlapping) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This time slot conflicts with an existing booking or block.' 
+      return res.status(400).json({
+        success: false,
+        message: "This time slot conflicts with an existing booking or block.",
       });
     }
 
@@ -28,7 +28,7 @@ export const addPersonalBlock = async (req, res, next) => {
       date,
       startTime,
       endTime,
-      type: 'personal_block'
+      type: "personal_block",
     });
 
     res.status(201).json({ success: true, data: block });
@@ -77,7 +77,13 @@ export const getMySchedule = async (req, res, next) => {
     }
 
     const schedule = await ScheduleBlock.find(query)
-      .populate("bookingId")
+      .populate({
+        path: "bookingId",
+        populate: {
+          path: "customerId",
+          select: "firstName lastName profileUrl",
+        },
+      })
       .sort({ date: 1, startTime: 1 });
 
     res.status(200).json({
@@ -94,13 +100,21 @@ export const getMySchedule = async (req, res, next) => {
 // @route   DELETE /api/therapist/schedule/:id
 export const removeBlock = async (req, res, next) => {
   try {
-    const block = await ScheduleBlock.findOne({ _id: req.params.id, therapistId: req.user._id });
+    const block = await ScheduleBlock.findOne({
+      _id: req.params.id,
+      therapistId: req.user._id,
+    });
 
     if (!block) return res.status(404).json({ message: "Block not found" });
 
     // Prevent deleting actual bookings through this route
-    if (block.type === 'booking') {
-      return res.status(400).json({ message: "Cannot delete a booking block here. Use booking cancellation logic." });
+    if (block.type === "booking") {
+      return res
+        .status(400)
+        .json({
+          message:
+            "Cannot delete a booking block here. Use booking cancellation logic.",
+        });
     }
 
     await block.deleteOne();
