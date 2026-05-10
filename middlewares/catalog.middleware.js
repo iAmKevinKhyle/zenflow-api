@@ -57,7 +57,8 @@ const catalogResults = () => async (req, res, next) => {
       match: req.query.search ? {
         $or: [
           { firstName: { $regex: req.query.search, $options: "i" } },
-          { lastName: { $regex: req.query.search, $options: "i" } }
+          { lastName: { $regex: req.query.search, $options: "i" } },
+          { "addresses.address": { $regex: req.query.search, $options: "i" } }
         ]
       } : {}
     })
@@ -73,7 +74,12 @@ const catalogResults = () => async (req, res, next) => {
     results = results.filter(item => item.userId !== null);
   }
 
-  const total = await TherapistProfile.countDocuments(finalQuery);
+  let total;
+  if (req.query.search) {
+    total = results.length; 
+  } else {
+    total = await TherapistProfile.countDocuments(finalQuery);
+  }
 
   res.catalogResults = {
     success: true,
