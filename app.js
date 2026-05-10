@@ -2,7 +2,6 @@ import express from "express";
 import cors from "cors"
 
 import { PORT } from "./config/env.js";
-import { createDummyBooking } from "./seeder/booking.seeder.js";
 
 import errorMiddleware from "./middlewares/error.middleware.js";
 import cookieParser from "cookie-parser";
@@ -18,6 +17,7 @@ import customerRouter from "./routes/customer.routes.js";
 import fileRouter from "./routes/file.routes.js";
 import publicRouter from "./routes/public.routes.js";
 import maintenanceRouter from "./routes/maintenance.routes.js";
+import startBookingCleanupTask from "./jobs/booking-cleanup.js";
 
 const app = express();
 
@@ -43,8 +43,8 @@ app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
 
-// Seeder
-app.use("/api/v1/seed/booking", createDummyBooking);
+// Jobs
+startBookingCleanupTask();
 
 // Error Middleware
 app.use(errorMiddleware);
