@@ -1,7 +1,6 @@
 import { Router } from "express";
 import protect, { restrictTo } from "../middlewares/auth.middleware.js";
 import {
-  addAddress,
   cancelBooking,
   completeBooking,
   createBooking,
@@ -16,9 +15,7 @@ import {
   getReviewByBooking,
   getTherapistBookingDetails,
   getTopUpFile,
-  removeAddress,
   requestTopUp,
-  setDefaultAddress,
   updateProfile,
   upsertReview,
 } from "../controllers/customer.controller.js";
@@ -36,9 +33,6 @@ customerRouter.use(rateLimiter);
 
 customerRouter.get("/profile", getProfile);
 customerRouter.patch("/profile", updateProfile);
-customerRouter.post("/addresses", addAddress);
-customerRouter.delete("/addresses/:addressId", removeAddress);
-customerRouter.patch("/addresses/:addressId/default", setDefaultAddress);
 customerRouter.post("/topup", proofUploader.single("proofImage"), requestTopUp);
 customerRouter.get('/topup', getMyTopUpRequests);
 customerRouter.get('/topup/file/:requestId', getTopUpFile);

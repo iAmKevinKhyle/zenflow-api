@@ -15,7 +15,7 @@ export const getMyProfile = async (req, res, next) => {
       userId: req.user._id,
     }).populate(
       "userId",
-      "firstName lastName email status walletBalance, phoneNumber profileUrl",
+      "firstName lastName email status walletBalance, phoneNumber profileUrl addresses",
     );
 
     if (!profile) {
