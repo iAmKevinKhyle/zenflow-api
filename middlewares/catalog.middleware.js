@@ -53,7 +53,7 @@ const catalogResults = () => async (req, res, next) => {
   let query = TherapistProfile.find(finalQuery)
     .populate({
       path: "userId",
-      select: "firstName lastName email profileUrl",
+      select: "firstName lastName email profileUrl addresses",
       match: req.query.search ? {
         $or: [
           { firstName: { $regex: req.query.search, $options: "i" } },

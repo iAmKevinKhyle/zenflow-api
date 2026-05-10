@@ -20,7 +20,7 @@ export const getTopRatedTherapists = async (req, res) => {
       })
       .populate({
         path: "userId",
-        select: "firstName lastName profileUrl",
+        select: "firstName lastName profileUrl addresses",
       })
       .sort({ ratingAverage: -1 }) // Sort by highest rating first
       .limit(6); // Keep it to the top 6
