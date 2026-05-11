@@ -603,7 +603,7 @@ export const addNewUser = async (req, res, next) => {
           {
             userId: newUser._id,
             experience: profileData.experience || 0,
-            specialties: profileData.specialties || [],
+            specialties: [{ name: "General Practice", price: 700 }],
             bio: profileData.bio || "",
           },
         ],
@@ -716,15 +716,17 @@ export const changePassword = async (req, res) => {
     const user = await User.findById(userId).select("+password");
 
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
     }
 
     // 2. Verify current password
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ 
-        success: false, 
-        message: "The current password you entered is incorrect." 
+      return res.status(401).json({
+        success: false,
+        message: "The current password you entered is incorrect.",
       });
     }
 
@@ -733,7 +735,7 @@ export const changePassword = async (req, res) => {
     if (isSameAsOld) {
       return res.status(400).json({
         success: false,
-        message: "New password cannot be the same as the old password."
+        message: "New password cannot be the same as the old password.",
       });
     }
 
@@ -747,10 +749,9 @@ export const changePassword = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Password updated successfully."
+      message: "Password updated successfully.",
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
-
