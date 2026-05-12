@@ -569,7 +569,7 @@ export const processPayoutRequest = async (req, res) => {
     const html = emailTemplate.html;
 
     try {
-      await sendStatusEmail({ email: user.email, subject, html });
+      await sendStatusEmail({ email: therapist.email, subject, html });
     } catch (err) {
       console.error("Email could not be sent:", err);
     }

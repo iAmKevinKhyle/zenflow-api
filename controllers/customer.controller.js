@@ -9,6 +9,8 @@ import TherapistProfile from "../models/therapist-profile.model.js";
 import mongoose from "mongoose";
 import Transaction from "../models/transaction.model.js";
 import Review from "../models/review.model.js";
+import { createBookingStatusEmail } from "../utils/email-templates.js";
+import { sendStatusEmail } from "../utils/send-email.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -302,13 +304,15 @@ export const createBooking = async (req, res, next) => {
     // 1. Verify Therapist
     const therapist = await TherapistProfile.findOne({
       userId: therapistId,
-    }).session(session);
+    })
+      .populate("userId", "firstName lastName email")
+      .session(session);
     if (!therapist || !therapist.isVerified || !therapist.isAcceptingBookings) {
       throw new Error("Therapist is currently unavailable.");
     }
 
     // 2. Check Customer Wallet
-    const customer = await User.findById(req.user._id).session(session);
+    const customer = await User.findById(req.user._id).select("firstName lastName walletBalance").session(session);
     if (customer.walletBalance < totalAmount) {
       throw new Error("Insufficient wallet balance.");
     }
@@ -319,7 +323,8 @@ export const createBooking = async (req, res, next) => {
       therapistId,
       date: bookingDate,
       startTime: schedule.startTime,
-    }).session(session);
+    })
+    .session(session);
 
     if (existingBlock) {
       throw new Error("This time slot was just taken. Please choose another.");
@@ -370,6 +375,25 @@ export const createBooking = async (req, res, next) => {
     customer.walletBalance -= totalAmount;
     await customer.save({ session });
 
+    const customerFullName = `${customer.firstName} ${customer.lastName}`;
+    const therapistFullName = `${therapist.userId.firstName} ${therapist.userId.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "booking_created",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: service.name,
+      bookingDate: bookingDate,
+      startTime: schedule.startTime,
+      amount: totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: therapist.userId.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
+
     await session.commitTransaction();
 
     res.status(201).json({
@@ -395,7 +419,9 @@ export const cancelBooking = async (req, res, next) => {
     const booking = await Booking.findOne({
       _id: req.params.id,
       customerId: req.user._id,
-    }).session(session);
+    })
+    .populate("therapistId", "firstName lastName email")
+    .session(session);
 
     if (!booking) {
       return res
@@ -443,6 +469,25 @@ export const cancelBooking = async (req, res, next) => {
       { session },
     );
 
+    const customerFullName = `${customer.firstName} ${customer.lastName}`;
+    const therapistFullName = `${booking.therapistId.firstName} ${booking.therapistId.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "customer_cancelled",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: booking.service.name,
+      bookingDate: booking.schedule.date,
+      startTime: booking.schedule.startTime,
+      amount: booking.totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: booking.therapistId.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
+
     await session.commitTransaction();
     session.endSession();
 
@@ -469,7 +514,9 @@ export const completeBooking = async (req, res, next) => {
       _id: req.params.id,
       customerId: req.user._id,
       status: "confirmed",
-    }).session(session);
+    })
+    .populate("customerId", "firstName lastName email")
+    .session(session);
 
     if (!booking) {
       return res
@@ -507,6 +554,25 @@ export const completeBooking = async (req, res, next) => {
       ],
       { session },
     );
+
+    const customerFullName = `${booking.customerId.firstName} ${booking.customerId.lastName}`;
+    const therapistFullName = `${therapist.firstName} ${therapist.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "booking_completed",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: booking.service.name,
+      bookingDate: booking.schedule.date,
+      startTime: booking.schedule.startTime,
+      amount: booking.totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: therapist.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
 
     await session.commitTransaction();
     session.endSession();

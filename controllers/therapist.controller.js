@@ -5,6 +5,9 @@ import User from "../models/user.model.js";
 import Booking from "../models/booking.model.js";
 import mongoose from "mongoose";
 import { deleteUploadedFileAsync } from "../middlewares/upload.middleware.js";
+import { createBookingStatusEmail } from "../utils/email-templates.js";
+import { sendStatusEmail } from "../utils/send-email.js";
+import ScheduleBlock from "../models/schedule-block.model.js";
 
 // @desc    Get current therapist profile
 // @route   GET /api/therapist/profile
@@ -530,13 +533,34 @@ export const confirmBooking = async (req, res, next) => {
       { _id: req.params.id, therapistId: req.user._id, status: "pending" },
       { status: "confirmed" },
       { returnDocument: "after" },
-    );
+    )
+      .populate("customerId", "firstName lastName email")
+      .populate("therapistId", "firstName lastName email");
 
     if (!booking) {
       return res
         .status(404)
         .json({ success: false, message: "Pending booking not found." });
     }
+
+    const customerFullName = `${booking.customerId.firstName} ${booking.customerId.lastName}`;
+    const therapistFullName = `${booking.therapistId.firstName} ${booking.therapistId.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "therapist_confirmed",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: booking.service.name,
+      bookingDate: booking.schedule.date,
+      startTime: booking.schedule.startTime,
+      amount: booking.totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: booking.customerId.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
 
     res
       .status(200)
@@ -550,51 +574,69 @@ export const confirmBooking = async (req, res, next) => {
 // @route   PATCH /api/therapist/bookings/:id/cancel
 export const cancelBooking = async (req, res, next) => {
   const session = await mongoose.startSession();
-  session.startTransaction();
 
   try {
+    session.startTransaction();
+
     const booking = await Booking.findOne({
       _id: req.params.id,
       therapistId: req.user._id,
-    }).session(session);
+    })
+      .populate("therapistId", "firstName lastName email")
+      .populate("customerId", "firstName lastName email walletBalance")
+      .session(session);
 
     if (!booking) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Booking not found" });
+      await session.abortTransaction();
+
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
     }
 
-    // 1. Prevent cancellation of completed or already cancelled bookings
+    // Prevent invalid actions
     if (booking.status === "completed") {
-      return res
-        .status(400)
-        .json({ message: "Cannot cancel a completed booking." });
+      await session.abortTransaction();
+
+      return res.status(400).json({
+        success: false,
+        message: "Cannot cancel a completed booking.",
+      });
     }
 
     if (booking.status === "cancelled") {
-      return res.status(400).json({ message: "Booking is already cancelled." });
+      await session.abortTransaction();
+
+      return res.status(400).json({
+        success: false,
+        message: "Booking is already cancelled.",
+      });
     }
 
-    // 2. Update Booking Status
+    // 1. Update booking
     booking.status = "cancelled";
     booking.paymentStatus = "refunded";
+
     await booking.save({ session });
 
-    // 3. Remove the Schedule Block to free up the therapist's time
-    await ScheduleBlock.findOneAndDelete({ bookingId: booking._id }).session(
-      session,
-    );
+    // 2. Remove schedule block
+    await ScheduleBlock.findOneAndDelete({
+      bookingId: booking._id,
+    }).session(session);
 
-    // 4. Refund the Customer Wallet
-    const customer = await User.findById(req.user._id).session(session);
+    // 3. Refund customer wallet
+    const customer = booking.customerId;
+
     customer.walletBalance += booking.totalAmount;
+
     await customer.save({ session });
 
-    // 5. Create a Transaction record for the refund
+    // 4. Create refund transaction
     await Transaction.create(
       [
         {
-          userId: booking.customerId,
+          userId: customer._id,
           type: "refund",
           amount: booking.totalAmount,
           status: "completed",
@@ -605,18 +647,153 @@ export const cancelBooking = async (req, res, next) => {
       { session },
     );
 
+    // 5. Send email notification
+    const customerFullName = `${customer.firstName} ${customer.lastName}`;
+
+    const therapistFullName = `${booking.therapistId.firstName} ${booking.therapistId.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "therapist_cancelled",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: booking.service.name,
+      bookingDate: booking.schedule.date,
+      startTime: booking.schedule.startTime,
+      amount: booking.totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: customer.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
+
     await session.commitTransaction();
-    session.endSession();
 
     res.status(200).json({
       success: true,
-      message: "Booking cancelled. Funds have been returned to your wallet.",
+      message: "Booking cancelled. Funds have been returned to customer.",
       newBalance: customer.walletBalance,
     });
   } catch (error) {
     await session.abortTransaction();
-    session.endSession();
+
     next(error);
+  } finally {
+    session.endSession();
+  }
+};
+
+// @desc    Cancel a booking and refund wallet
+// @route   PATCH /api/therapist/bookings/:id/reject
+export const rejectBooking = async (req, res, next) => {
+  const session = await mongoose.startSession();
+
+  try {
+    session.startTransaction();
+
+    const booking = await Booking.findOne({
+      _id: req.params.id,
+      therapistId: req.user._id,
+    })
+      .populate("therapistId", "firstName lastName email")
+      .populate("customerId", "firstName lastName email walletBalance")
+      .session(session);
+
+    if (!booking) {
+      await session.abortTransaction();
+
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    // Prevent invalid actions
+    if (booking.status === "completed") {
+      await session.abortTransaction();
+
+      return res.status(400).json({
+        success: false,
+        message: "Cannot reject a completed booking.",
+      });
+    }
+
+    if (booking.status === "rejected") {
+      await session.abortTransaction();
+
+      return res.status(400).json({
+        success: false,
+        message: "Booking is already rejected.",
+      });
+    }
+
+    // 1. Update booking
+    booking.status = "rejected";
+    booking.paymentStatus = "refunded";
+
+    await booking.save({ session });
+
+    // 2. Remove schedule block
+    await ScheduleBlock.findOneAndDelete({
+      bookingId: booking._id,
+    }).session(session);
+
+    // 3. Refund customer wallet
+    const customer = booking.customerId;
+
+    customer.walletBalance += booking.totalAmount;
+
+    await customer.save({ session });
+
+    // 4. Create refund transaction
+    await Transaction.create(
+      [
+        {
+          userId: customer._id,
+          type: "refund",
+          amount: booking.totalAmount,
+          status: "completed",
+          bookingId: booking._id,
+          externalRef: `REFUND-${booking._id.toString().slice(-6)}`,
+        },
+      ],
+      { session },
+    );
+
+    // 5. Send email notification
+    const customerFullName = `${customer.firstName} ${customer.lastName}`;
+    const therapistFullName = `${booking.therapistId.firstName} ${booking.therapistId.lastName}`;
+
+    const customerEmail = createBookingStatusEmail({
+      type: "therapist_rejected",
+      recipientName: customerFullName,
+      therapistName: therapistFullName,
+      serviceName: booking.service.name,
+      bookingDate: booking.schedule.date,
+      startTime: booking.schedule.startTime,
+      amount: booking.totalAmount,
+    });
+
+    await sendStatusEmail({
+      email: customer.email,
+      subject: customerEmail.subject,
+      html: customerEmail.html,
+    });
+
+    await session.commitTransaction();
+
+    res.status(200).json({
+      success: true,
+      message: "Booking rejected. Funds have been returned to customer.",
+      newBalance: customer.walletBalance,
+    });
+  } catch (error) {
+    await session.abortTransaction();
+
+    next(error);
+  } finally {
+    session.endSession();
   }
 };
 

@@ -8,6 +8,7 @@ import {
   getMyTransactions,
   getTherapistStats,
   getUpcomingBookings,
+  rejectBooking,
   requestWithdrawal,
   updateMyProfile,
   uploadGovernmentId,
@@ -30,6 +31,7 @@ therapistRouter.get("/transactions/export", exportTransactionsCSV);
 therapistRouter.post("/withdraw", requestWithdrawal);
 therapistRouter.get("/bookings/upcoming", getUpcomingBookings);
 therapistRouter.patch("/bookings/:id/confirm", confirmBooking);
+therapistRouter.patch("/bookings/:id/reject", rejectBooking);
 therapistRouter.patch("/bookings/:id/cancel", cancelBooking);
 therapistRouter.get("/stats", getTherapistStats);
 therapistRouter.post("/upload-license", docUpload.single('license'), uploadLicense);

@@ -244,3 +244,167 @@ export const createPayoutStatusEmail = ({
     }),
   };
 };
+
+export const createBookingStatusEmail = ({
+  type, // booking_created | therapist_confirmed | customer_cancelled | therapist_cancelled | booking_completed
+  recipientName,
+  therapistName,
+  serviceName,
+  bookingDate,
+  startTime,
+  amount,
+}) => {
+  const safeRecipient = escapeHTML(recipientName || "User");
+  const safeTherapist = escapeHTML(therapistName || "Unknown");
+  const safeService = escapeHTML(serviceName || "Therapy Session");
+
+  const formattedAmount = Number(amount || 0).toLocaleString();
+
+  const formattedDate = new Date(bookingDate).toLocaleDateString("en-PH", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  let subject = "";
+  let content = "";
+
+  switch (type) {
+    case "booking_created":
+      subject = "Booking request has been received";
+
+      content = `
+        <h2 style="margin-top:0;">📅 Booking Received</h2>
+
+        <p>Hi ${safeTherapist},</p>
+
+        <p>Your have received a new booking request.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Customer:</strong> ${safeRecipient}</p>
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+          <p><strong>Amount Locked:</strong> ₱${formattedAmount}</p>
+        </div>
+
+        <p>Customer payment has been securely locked until the booking is completed.</p>
+      `;
+      break;
+
+    case "therapist_confirmed":
+      subject = "Your Booking Was Confirmed";
+
+      content = `
+        <h2 style="margin-top:0;">✅ Booking Confirmed</h2>
+
+        <p>Hi ${safeRecipient},</p>
+
+        <p>${safeTherapist} has confirmed your booking.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+        </div>
+
+        <p>Please receive your therapist respectfully.</p>
+      `;
+      break;
+
+    case "customer_cancelled":
+      subject = "Booking Cancelled by Customer";
+
+      content = `
+        <h2 style="margin-top:0;">❌ Booking Cancelled</h2>
+
+        <p>Hi ${safeTherapist},</p>
+
+        <p>${safeRecipient} has cancelled the booking.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+        </div>
+      `;
+      break;
+
+    case "therapist_cancelled":
+      subject = "Booking Cancelled by Therapist";
+
+      content = `
+        <h2 style="margin-top:0;">⚠️ Booking Cancelled</h2>
+
+        <p>Hi ${safeRecipient},</p>
+
+        <p>${safeTherapist} has cancelled your booking.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+        </div>
+
+        <p>If payment was locked, your funds will be returned automatically.</p>
+      `;
+      break;
+
+    case "booking_completed":
+      subject = "Booking Marked as Completed";
+
+      content = `
+        <h2 style="margin-top:0;">🎉 Booking Completed</h2>
+
+        <p>Hi ${safeTherapist},</p>
+
+        <p>Your booking has been marked as completed successfully.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Customer:</strong> ${safeRecipient}</p>
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+          <p><strong>Amount Paid:</strong> ₱${formattedAmount}</p>
+        </div>
+
+        <p>Thank you for using our platform. Your payment has been transfer to your wallet</p>
+      `;
+      break;
+
+    case "therapist_rejected":
+      subject = "Booking Rejected by Therapist";
+
+      content = `
+        <h2 style="margin-top:0;">⚠️ Booking Rejected</h2>
+
+        <p>Hi ${safeRecipient},</p>
+
+        <p>${safeTherapist} has rejected your booking.</p>
+
+        <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+          <p><strong>Service:</strong> ${safeService}</p>
+          <p><strong>Date:</strong> ${formattedDate}</p>
+          <p><strong>Time:</strong> ${startTime}</p>
+        </div>
+
+        <p>If payment was locked, your funds will be returned automatically.</p>
+      `;
+      break;
+
+    default:
+      subject = "Booking Status Update";
+
+      content = `
+        <p>Your booking status has been updated.</p>
+      `;
+  }
+
+  return {
+    subject,
+    html: baseTemplate({
+      title: subject,
+      content,
+    }),
+  };
+};
