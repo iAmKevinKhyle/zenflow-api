@@ -111,3 +111,136 @@ export const createApplicationStatusEmail = ({
     html: baseTemplate({ title: subject, content }),
   };
 };
+
+export const createTopUpStatusEmail = ({
+  isApproved,
+  email,
+  amount,
+  referenceNumber,
+}) => {
+  const safeEmail = escapeHTML(email);
+  const safeReference = escapeHTML(referenceNumber);
+  const safeAmount = Number(amount).toLocaleString();
+
+  const subject = isApproved
+    ? "Your Wallet Top-up Was Approved"
+    : "Your Wallet Top-up Was Rejected";
+
+  const content = isApproved
+    ? `
+      <h2 style="margin-top:0;">✅ Top-up Successful</h2>
+
+      <p>Hi ${safeEmail},</p>
+
+      <p>Your wallet top-up request has been <strong>approved</strong>.</p>
+
+      <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+        <p style="margin:0;"><strong>Amount:</strong> ₱${safeAmount}</p>
+        <p style="margin:8px 0 0;"><strong>Reference Number:</strong> ${safeReference}</p>
+      </div>
+
+      <p>The amount has already been added to your wallet balance.</p>
+
+      <div style="margin:30px 0; text-align:center;">
+        <a href="https://your-app.com/wallet"
+           style="background:#16a34a; color:#ffffff; padding:12px 20px; text-decoration:none; border-radius:6px; display:inline-block;">
+           View Wallet
+        </a>
+      </div>
+    `
+    : `
+      <h2 style="margin-top:0;">❌ Top-up Rejected</h2>
+
+      <p>Hi ${safeEmail},</p>
+
+      <p>Unfortunately, your wallet top-up request was <strong>rejected</strong>.</p>
+
+      <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+        <p style="margin:0;"><strong>Amount:</strong> ₱${safeAmount}</p>
+        <p style="margin:8px 0 0;"><strong>Reference Number:</strong> ${safeReference}</p>
+      </div>
+
+      <p>If you believe this was a mistake, please contact support or submit another request.</p>
+
+      <div style="margin:30px 0; text-align:center;">
+        <a href="https://your-app.com/topup"
+           style="background:#dc2626; color:#ffffff; padding:12px 20px; text-decoration:none; border-radius:6px; display:inline-block;">
+           Submit Another Request
+        </a>
+      </div>
+    `;
+
+  return {
+    subject,
+    html: baseTemplate({
+      title: subject,
+      content,
+    }),
+  };
+};
+
+export const createPayoutStatusEmail = ({
+  isApproved,
+  email,
+  amount,
+  referenceNumber,
+}) => {
+  const safeEmail = escapeHTML(email);
+  const safeReference = escapeHTML(referenceNumber || "N/A");
+  const safeAmount = Number(amount).toLocaleString();
+
+  const subject = isApproved
+    ? "Your Payout Request Was Approved"
+    : "Your Payout Request Was Rejected";
+
+  const content = isApproved
+    ? `
+      <h2 style="margin-top:0;">💸 Payout Approved</h2>
+
+      <p>Hi ${safeEmail},</p>
+
+      <p>Your payout request has been <strong>approved</strong> and processed successfully.</p>
+
+      <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+        <p style="margin:0;"><strong>Amount:</strong> ₱${safeAmount}</p>
+        <p style="margin:8px 0 0;"><strong>Reference Number:</strong> ${safeReference}</p>
+      </div>
+
+      <p>The funds should reflect in your selected payout account shortly.</p>
+
+      <div style="margin:30px 0; text-align:center;">
+        <a href="https://your-app.com/wallet"
+           style="background:#16a34a; color:#ffffff; padding:12px 20px; text-decoration:none; border-radius:6px; display:inline-block;">
+           View Wallet
+        </a>
+      </div>
+    `
+    : `
+      <h2 style="margin-top:0;">⚠️ Payout Rejected</h2>
+
+      <p>Hi ${safeEmail},</p>
+
+      <p>Your payout request was <strong>rejected</strong>.</p>
+
+      <div style="background:#f5f5f5; padding:16px; border-radius:8px; margin:20px 0;">
+        <p style="margin:0;"><strong>Amount:</strong> ₱${safeAmount}</p>
+      </div>
+
+      <p>The amount has been returned to your wallet balance.</p>
+
+      <div style="margin:30px 0; text-align:center;">
+        <a href="https://your-app.com/wallet"
+           style="background:#dc2626; color:#ffffff; padding:12px 20px; text-decoration:none; border-radius:6px; display:inline-block;">
+           View Wallet
+        </a>
+      </div>
+    `;
+
+  return {
+    subject,
+    html: baseTemplate({
+      title: subject,
+      content,
+    }),
+  };
+};

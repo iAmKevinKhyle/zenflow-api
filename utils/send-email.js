@@ -1,6 +1,6 @@
 import transporter, { accountEmail } from "../config/node-mailer.js";
 
-export const sendApplicationStatusEmail = async (options) => {
+export const sendStatusEmail = async (options) => {
   const mailOptions = {
     from: `ZenFlow Support <${accountEmail}>`,
     to: /* options.email */ 'gepulle.kevs@gmail.com',

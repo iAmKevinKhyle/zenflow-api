@@ -6,8 +6,12 @@ import Settings from "../models/setting.model.js";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { sendApplicationStatusEmail } from "../utils/send-email.js";
-import { createApplicationStatusEmail } from "../utils/email-templates.js";
+import { sendStatusEmail } from "../utils/send-email.js";
+import {
+  createApplicationStatusEmail,
+  createPayoutStatusEmail,
+  createTopUpStatusEmail,
+} from "../utils/email-templates.js";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
@@ -51,7 +55,7 @@ export const verifyTherapist = async (req, res, next) => {
     const html = emailTemplate.html;
 
     try {
-      await sendApplicationStatusEmail({ email: user.email, subject, html });
+      await sendStatusEmail({ email: user.email, subject, html });
     } catch (err) {
       console.error("Email could not be sent:", err);
     }
@@ -78,10 +82,10 @@ export const processTopUp = async (req, res, next) => {
         .status(400)
         .json({ message: "Invalid or already processed request" });
     }
+    const user = await User.findById(topUp.customerId);
 
     if (action === "approve") {
       // 1. Update User's Wallet Balance
-      const user = await User.findById(topUp.customerId);
       user.walletBalance += topUp.amount;
       await user.save();
 
@@ -105,6 +109,23 @@ export const processTopUp = async (req, res, next) => {
       });
 
       topUp.status = "rejected";
+    }
+
+    const emailTemplate = createTopUpStatusEmail({
+      isApproved: action === "approve",
+      email: user.email,
+      amount: topUp.amount,
+      referenceNumber: topUp.referenceNumber,
+    });
+
+    const subject = emailTemplate.subject;
+
+    const html = emailTemplate.html;
+
+    try {
+      await sendStatusEmail({ email: user.email, subject, html });
+    } catch (err) {
+      console.error("Email could not be sent:", err);
     }
 
     await topUp.save();
@@ -518,6 +539,8 @@ export const processPayoutRequest = async (req, res) => {
       throw new Error("Invalid payout request or already processed.");
     }
 
+    const therapist = await User.findById(payout.userId).session(session);
+
     if (status === "completed") {
       // ADMIN APPROVED: Money was already deducted from wallet when requested.
       // We just update the status and save the bank reference number.
@@ -528,11 +551,27 @@ export const processPayoutRequest = async (req, res) => {
       payout.externalRef = `PAID: ${externalRef}`;
     } else if (status === "rejected") {
       // ADMIN REJECTED: We must give the money back to the therapist's wallet.
-      const therapist = await User.findById(payout.userId).session(session);
       therapist.walletBalance += payout.amount;
 
       await therapist.save({ session });
       payout.status = "rejected";
+    }
+
+    const emailTemplate = createPayoutStatusEmail({
+      isApproved: status === "completed",
+      email: therapist.email,
+      amount: payout.amount,
+      referenceNumber: payout.externalRef,
+    });
+
+    const subject = emailTemplate.subject;
+
+    const html = emailTemplate.html;
+
+    try {
+      await sendStatusEmail({ email: user.email, subject, html });
+    } catch (err) {
+      console.error("Email could not be sent:", err);
     }
 
     await payout.save({ session });
