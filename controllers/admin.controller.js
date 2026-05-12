@@ -9,11 +9,13 @@ import { fileURLToPath } from "url";
 import { sendStatusEmail } from "../utils/send-email.js";
 import {
   createApplicationStatusEmail,
+  createDisputeStatusEmail,
   createPayoutStatusEmail,
   createTopUpStatusEmail,
 } from "../utils/email-templates.js";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import Dispute from "../models/dispute.model.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -792,5 +794,106 @@ export const changePassword = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Admin resolves a dispute
+// @route   POST /api/admin/disputes/:disputeId/resolve
+export const resolveDispute = async (req, res) => {
+  const { disputeId } = req.params;
+  const { verdict, adminNotes } = req.body; // verdict: 'refund_customer' or 'pay_therapist'
+
+  try {
+    const dispute = await Dispute.findById(disputeId)
+      .populate("bookingId")
+      .populate("therapistId", "firstName email")
+      .populate("customerId", "firstName email");
+    if (!dispute) return res.status(404).json({ message: "Dispute not found" });
+    if (dispute.status === "resolved")
+      return res.status(400).json({ message: "Already resolved" });
+
+    const booking = dispute.bookingId;
+
+    if (verdict === "refund_customer") {
+      // Return money to Customer
+      await User.findByIdAndUpdate(booking.customerId._id, {
+        $inc: { walletBalance: booking.totalAmount },
+      });
+
+      await Transaction.create({
+        userId: booking.customerId._id,
+        type: "refund",
+        amount: booking.totalAmount,
+        bookingId: booking._id,
+        status: "completed",
+        externalRef: `DISPUTE-REFUND-${booking._id}`,
+      });
+
+      booking.status = "cancelled";
+      booking.paymentStatus = "refunded";
+    } else if (verdict === "pay_therapist") {
+      // Release money to Therapist
+      await User.findByIdAndUpdate(booking.therapistId._id, {
+        $inc: { walletBalance: booking.totalAmount },
+      });
+
+      await Transaction.create({
+        userId: booking.therapistId._id,
+        type: "payment",
+        amount: booking.totalAmount,
+        bookingId: booking._id,
+        status: "completed",
+        externalRef: `DISPUTE-PAYMENT-${booking._id}`,
+      });
+
+      booking.status = "completed";
+      booking.paymentStatus = "released";
+    }
+
+    // Update Dispute Record
+    dispute.adminDecision = {
+      verdict,
+      adminNotes,
+      resolvedAt: new Date(),
+    };
+    dispute.status = "resolved";
+
+    await booking.save();
+    await dispute.save();
+
+    const emailData = {
+      type: "dispute_resolved",
+      reporterName: dispute.customerId.firstName,
+      therapistName: dispute.therapistId.firstName,
+      serviceName: booking.service.name,
+      bookingId: booking._id,
+      verdict: verdict, // e.g., 'refund_customer'
+      amount: booking.totalAmount,
+      adminNotes: adminNotes,
+    };
+
+    // Notify Customer
+    await sendStatusEmail({
+      email: dispute.customerId.email,
+      ...createDisputeStatusEmail({
+        ...emailData,
+        recipientName: dispute.customerId.firstName,
+      }),
+    });
+
+    // Notify Therapist
+    await sendStatusEmail({
+      email: dispute.therapistId.email,
+      ...createDisputeStatusEmail({
+        ...emailData,
+        recipientName: dispute.therapistId.firstName,
+      }),
+    });
+
+    res
+      .status(200)
+      .json({ success: true, message: `Dispute resolved: ${verdict}` });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 };

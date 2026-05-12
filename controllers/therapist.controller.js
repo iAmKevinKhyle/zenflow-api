@@ -254,8 +254,7 @@ export const getUpcomingBookings = async (req, res, next) => {
 
     const bookings = await Booking.find({
       therapistId: req.user._id,
-      status: { $in: ["pending", "confirmed"] },
-      "schedule.date": { $gte: today },
+      status: { $in: ["pending", "confirmed", "disputed", "under_review"] },
     })
       .populate("customerId", "firstName lastName phoneNumber")
       .sort("schedule.date schedule.startTime");

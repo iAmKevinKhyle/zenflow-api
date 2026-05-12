@@ -14,6 +14,7 @@ import {
   getUser,
   processPayoutRequest,
   processTopUp,
+  resolveDispute,
   suspendUser,
   toggleMaintenance,
   verifyTherapist,
@@ -51,5 +52,6 @@ adminRouter.get("/users/:id", getUser);
 adminRouter.patch("/users/suspend/:id", suspendUser);
 adminRouter.patch("/users/activate/:id", activateUser);
 adminRouter.patch("/change-password", changePassword);
+adminRouter.post("/disputes/:disputeId/resolve", resolveDispute);
 
 export default adminRouter;

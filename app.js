@@ -18,6 +18,7 @@ import fileRouter from "./routes/file.routes.js";
 import publicRouter from "./routes/public.routes.js";
 import maintenanceRouter from "./routes/maintenance.routes.js";
 import startBookingCleanupTask from "./jobs/booking-cleanup.js";
+import disputeRouter from "./routes/dispute.routes.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
+app.use("/api/v1/disputes", disputeRouter);
 
 // Jobs
 startBookingCleanupTask();

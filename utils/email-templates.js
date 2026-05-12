@@ -408,3 +408,87 @@ export const createBookingStatusEmail = ({
     }),
   };
 };
+
+export const createDisputeStatusEmail = ({
+  type, // dispute_filed | counter_submitted | dispute_resolved
+  recipientName,
+  reporterName, // Usually the customer
+  therapistName,
+  serviceName,
+  bookingId,
+  verdict, // refund_customer | pay_therapist
+  amount,
+  adminNotes
+}) => {
+  const safeRecipient = escapeHTML(recipientName || "User");
+  const safeReporter = escapeHTML(reporterName || "User");
+  const safeTherapist = escapeHTML(therapistName || "Therapist");
+  const safeService = escapeHTML(serviceName || "Session");
+  
+  const formattedAmount = Number(amount || 0).toLocaleString();
+  const shortId = bookingId ? bookingId.toString().slice(-6).toUpperCase() : "N/A";
+
+  let subject = "";
+  let content = "";
+
+  switch (type) {
+    case "dispute_filed":
+      subject = `Dispute Filed for Booking #${shortId}`;
+      content = `
+        <h2 style="margin-top:0; color:#e11d48;">⚖️ Dispute Filed</h2>
+        <p>Hi ${safeTherapist},</p>
+        <p>A dispute has been filed regarding your session with <strong>${safeReporter}</strong> for ${safeService}.</p>
+        <div style="background:#fff1f2; padding:16px; border-radius:8px; border:1px solid #fecdd3; margin:20px 0;">
+          <p style="margin:0;"><strong>Booking ID:</strong> #${shortId}</p>
+          <p style="margin:5px 0 0 0;"><strong>Status:</strong> Awaiting your response</p>
+        </div>
+        <p>You have <strong>24 hours</strong> to submit a counter-claim and provide evidence from your dashboard. If you fail to respond, the system may automatically refund the customer.</p>
+      `;
+      break;
+
+    case "counter_submitted":
+      subject = `Counter-claim Submitted: #${shortId}`;
+      content = `
+        <h2 style="margin-top:0; color:#0f172a;">📩 Counter-claim Received</h2>
+        <p>Hi ${safeReporter},</p>
+        <p>Therapist ${safeTherapist} has submitted a counter-claim regarding your dispute for <strong>${safeService}</strong>.</p>
+        <div style="background:#f8fafc; padding:16px; border-radius:8px; border:1px solid #e2e8f0; margin:20px 0;">
+          <p style="margin:0;"><strong>Booking ID:</strong> #${shortId}</p>
+          <p style="margin:5px 0 0 0;"><strong>Next Step:</strong> Administrative Review</p>
+        </div>
+        <p>An administrator will now review the evidence provided by both parties. You will be notified once a final decision is made.</p>
+      `;
+      break;
+
+    case "dispute_resolved":
+      const isRefund = verdict === "refund_customer";
+      subject = `Final Decision: Dispute #${shortId}`;
+      
+      content = `
+        <h2 style="margin-top:0; color:#0d9488;">🏛️ Dispute Resolved</h2>
+        <p>Hi ${safeRecipient},</p>
+        <p>The administrative review for your dispute regarding <strong>${safeService}</strong> is complete.</p>
+        
+        <div style="background:#f0fdfa; padding:16px; border-radius:8px; border:1px solid #ccfbf1; margin:20px 0;">
+          <p><strong>Verdict:</strong> ${isRefund ? "Full Refund to Customer" : "Payment Released to Therapist"}</p>
+          ${adminNotes ? `<p><strong>Admin Remarks:</strong> ${escapeHTML(adminNotes)}</p>` : ""}
+          <p><strong>Amount:</strong> ₱${formattedAmount}</p>
+        </div>
+
+        <p>This decision is final. If a refund or payment was granted, your wallet balance has been updated accordingly.</p>
+      `;
+      break;
+
+    default:
+      subject = "Dispute Status Update";
+      content = `<p>There is an update regarding your booking dispute.</p>`;
+  }
+
+  return {
+    subject,
+    html: baseTemplate({
+      title: subject,
+      content,
+    }),
+  };
+};
