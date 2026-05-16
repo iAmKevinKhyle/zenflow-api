@@ -133,7 +133,7 @@ export const getAllDispute = async (req, res, next) => {
     const { status } = req.query;
     const disputes = await Dispute.find({
       status: { $in: status.split(",") },
-    });
+    }).populate('customerId', 'firstName');
 
     if (!disputes) {
       return res

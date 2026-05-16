@@ -66,7 +66,7 @@ const startBookingCleanupTask = () => {
 
   // Task 2: Handle Confirmed -> Completed (The 24h Auto-Complete)
   cron.schedule("0 */6 * * *", async () => {
-    // Runs every 6 hours
+    // "* * * * *"
     console.log("--- Running Auto-Complete & Payout Job ---");
 
     try {

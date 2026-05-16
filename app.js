@@ -31,6 +31,7 @@ app.use(cookieParser());
 // route pass maintenance check
 app.use("/api/v1/", maintenanceRouter);
 app.use("/api/v1/files", fileRouter);
+app.use("/api/v1/disputes", disputeRouter);
 
 // Global Maintenance Check
 app.use(checkMaintenance);
@@ -43,7 +44,6 @@ app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/therapist", therapistRouter);
 app.use("/api/v1/customer", customerRouter);
 app.use("/api/v1/schedule", scheduleRouter);
-app.use("/api/v1/disputes", disputeRouter);
 
 // Jobs
 startBookingCleanupTask();
